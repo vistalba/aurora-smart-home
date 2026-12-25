@@ -5,13 +5,13 @@ B. Volt Iron Law 8 includes a deployment-method question with 4 options
    and conditional deliverables, plus install-template files exist.
 C. aurora/SKILL.md carries a global Question Rule that requires every
    question to ship with a recommendation and a reason.
-D. aurora/SKILL.md carries a Language Rule that splits deliverable
-   content into 'user language' vs 'always English'.
+D. aurora/SKILL.md carries a Language Rule that keeps generated files
+   in English regardless of the chat language.
 
 If any of these regress, the runtime issues from the 2026-05-15 test
 session come back — Volt guesses a board, Volt suggests local-CLI as
-default, questions ship as bare options, READMEs come out in English
-when the user typed another language.
+default, questions ship as bare options, READMEs follow the chat
+language instead of being English.
 """
 
 from pathlib import Path
