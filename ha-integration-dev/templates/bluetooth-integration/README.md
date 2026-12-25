@@ -19,6 +19,7 @@ This template demonstrates how to create a Home Assistant integration for Blueto
 | `sensor.py` | Sensor entities with EntityDescription |
 | `manifest.json` | Integration metadata with Bluetooth dependencies |
 | `strings.json` | UI strings for config flow |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 

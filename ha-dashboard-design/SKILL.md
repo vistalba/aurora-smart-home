@@ -36,7 +36,9 @@ theme and dashboard files, responsive layouts and replaceable entity placeholder
 
 ## Output Language
 
-Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+Chat in the user's language, but write every file in English, including comments and docs. Exceptions: display names in Home Assistant (below), translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
+Display names in Home Assistant use the language of the user's instance, or English if it is unknown. This covers dashboard, view and card titles; entity IDs are used exactly as they exist.
 
 ## Optional building blocks (install only those used)
 

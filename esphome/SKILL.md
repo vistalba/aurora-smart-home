@@ -25,7 +25,9 @@ Reference skill for ESPHome device configuration and firmware.
 
 ## Output Language
 
-Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+Chat in the user's language, but write every file in English, including comments and docs. Exceptions: display names in Home Assistant (below), translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
+Display names in Home Assistant use the language of the user's instance, or English if it is unknown. Write `friendly_name:` and entity `name:` in that language and keep the node `name:` English. Home Assistant derives the entity IDs from these display names, so document the derived IDs.
 
 ## The Iron Law
 

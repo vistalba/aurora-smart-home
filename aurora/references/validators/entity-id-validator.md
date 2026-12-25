@@ -9,6 +9,8 @@ Two modes, depending on which agent is calling:
 - **Producer mode** — when an agent that owns `entity_ids_generated` (Volt for sensors, Ada for custom integrations, Sage for helpers) generates a new entity ID, it must run the format check against the proposed ID before appending the ID to the snapshot.
 - **Consumer mode** — when a downstream agent (Sage when wiring automations, Iris when laying out cards, Mira when exposing entities to a conversation agent, River when building Node-RED flows) references an entity ID in its output, it must run the existence check against the snapshot's `entity_ids_generated` list.
 
+Validate the ID Home Assistant will actually create. Where it is derived from a localized display name, slugify that name first (`Küche Temperatur` → `sensor.kuche_temperatur`), per the Language Rule in `aurora/SKILL.md`.
+
 Both modes are tied to Iron Law 6 in the agent's soul ("validate before generating"). The validator MUST be run before the YAML/Python/JSON output reaches the user.
 
 ## Inputs

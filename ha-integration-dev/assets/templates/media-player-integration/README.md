@@ -20,6 +20,7 @@ Template for integrations that control media playback devices (speakers, TVs, st
 | `const.py` | Constants and supported features |
 | `manifest.json` | Integration metadata |
 | `strings.json` | UI strings |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 

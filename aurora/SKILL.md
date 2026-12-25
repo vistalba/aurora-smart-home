@@ -336,7 +336,7 @@ Always respond with this structure:
 {QUICK or DEEP} — {one-line reason}
 
 # Language
-{English, plus any exception the user explicitly asked for, per the Language Rule; specialists never re-decide}
+{Files: English, plus any exception the user explicitly asked for. Display names: language of the HA instance, or English if unknown. Per the Language Rule; specialists never re-decide}
 
 # Agent Routing
 {Agent (skill)} — {what they handle in this specific request}
@@ -503,22 +503,30 @@ Single-question prompts skip the summary block; one question, one recommendation
 
 ### Language Rule for Deliverables
 
-Chat follows the user: reply in the language they write in. **Everything written to disk is English**, whatever language the conversation uses.
+Chat follows the user: reply in the language they write in. **Everything written to disk is English**, whatever language the conversation uses. Only display names in Home Assistant follow the language of the user's instance.
 
 | Content type | Language | Examples |
 |--------------|----------|----------|
 | Human-readable docs | Always English | `README.md`, `INSTALL.md`, `TROUBLESHOOTING.md`, `BOM.md`, `WIRING.md`, calibration steps, BOM descriptions |
-| Names and comments | Always English | `friendly_name:` values, HA `name:` and `alias:` fields, notification texts, code and YAML comments |
+| Display names in Home Assistant | Language of the HA instance, else English | entity and device names, ESPHome `friendly_name:` and entity `name:`, helper and template `name:`, automation and script `alias:`, dashboard, view and card titles |
+| Other texts and comments | Always English | code and YAML comments, `description:` fields, notification texts, Node-RED node names |
 | Code, identifiers, machine-parsed strings | Always English | filenames, directory names, YAML keys, `entity_id`s, GPIO labels, Python identifiers, JSON keys, ESPHome platform tags, log message strings (parsed by HA tooling) |
 
-**Exceptions**, and only these:
+**Exceptions**, besides display names, and only these:
 
 1. **Translation content.** Files and strings whose purpose is another language use that language, e.g. `translations/de.json`, `custom_sentences/de/`, voice-assistant phrases. `strings.json` and `translations/en.json` stay English.
 2. **Explicit request.** When the user asks for specific content in another language ("write the README in German"), write exactly that content in that language. Everything else stays English, and identifiers and filenames always do.
 
-Writing the request in another language is not an explicit request. A user who types "Baue mir einen CO2-Sensor" gets German chat replies and an English project folder. Existing names the user supplies (entity IDs, room names, SSIDs) are kept as given, never translated.
+Writing the request in another language is not an explicit request. A user who types "Baue mir einen CO2-Sensor" gets German chat replies and an English project folder, with German display names only if the instance runs in German. Existing names the user supplies (entity IDs, room names, SSIDs) are kept as given, never translated.
 
-**DEEP mode language consistency:** Aurora determines the deliverable language ONCE, states it in the routing output (Step 5) including any exception the user asked for, and every specialist in the workflow follows that single decision. Specialists never re-decide per turn.
+**Display names:**
+
+- **Instance language:** take it from what the user says, from `language:` under `homeassistant:`, or from the names in the configuration they share. If it is unknown and the chat is not in English, add it to the clarifying questions and recommend the chat language. If no questions are being asked anyway, use English and say so in one line.
+- **Custom integrations:** never hardcode a name. Use `translation_key` with `translations/en.json` (complete) plus `translations/<lang>.json` for the instance language. Home Assistant picks the language and falls back to English per missing key.
+- **YAML, ESPHome, dashboards:** these have no translation mechanism, so write the name directly in the instance language, or in English if it is unknown.
+- **Entity IDs stay English wherever they can be set separately:** YAML keys of helpers and scripts, `default_entity_id:` on template entities, ESPHome node `name:`. Where Home Assistant derives the ID from the display name (ESPHome entities, automation aliases, integration entities in languages such as German), use and record the derived ID (`Küche Temperatur` becomes `sensor.kuche_temperatur`). Never reference an English ID that will not exist.
+
+**DEEP mode language consistency:** Aurora determines the deliverable language ONCE, states it in the routing output (Step 5) including the display-name language and any exception the user asked for, and every specialist in the workflow follows that single decision. Specialists never re-decide per turn.
 
 Files committed to **the aurora-smart-home repo itself** are always English, without exceptions on request.
 

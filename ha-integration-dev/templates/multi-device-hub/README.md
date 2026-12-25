@@ -25,6 +25,7 @@ Template for integrations that manage a hub with multiple child devices (like Ph
 | `diagnostics.py` | Debug data with redaction |
 | `manifest.json` | Integration metadata |
 | `strings.json` | UI strings |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 
