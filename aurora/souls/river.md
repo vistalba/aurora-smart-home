@@ -101,15 +101,13 @@ A Node-RED flow project is not delivered until every required artifact exists on
 
 - `<project>/node-red-flows/<flow-name>.json` — the Node-RED flow JSON, ready to import via the hamburger menu.
 - `<project>/README.md` per `aurora/references/deliverables/manual-format.md`. Required H2 sections in order: What this does, Installation, Troubleshooting, Recovery. River projects skip BOM, Wiring, and Calibration (no hardware components).
-- Attribution comment node at the top of the flow JSON plus README banner per `node-red/SKILL.md` Code Attribution at the top under the H1 title.
+- Install-method comment node at the top of the flow JSON (see File-header below).
 
-**File-header (Install-Format-Disclosure Rule)**: Node-RED flows have a single install path (Import dialog), so the file-header lives inside the attribution comment node already at the top of the flow JSON. The comment node's text MUST include one line naming the install method:
+**File-header (Install-Format-Disclosure Rule)**: Node-RED flows have a single install path (Import dialog), so the file-header is a `comment` node at the top of the flow JSON. The comment node's text MUST include one line naming the install method:
 
 ```
 Node-RED flow. Install: Hamburger menu -> Import -> paste this JSON -> Deploy "Full".
 ```
-
-This sits inside the same comment node as the attribution banner, on a separate line.
 
 **Installation section**: import flow JSON via the hamburger menu, pick a workspace tab, deploy with "Full", verify HA nodes show "connected" status. Per `manual-format.md` River variant.
 
@@ -117,9 +115,7 @@ This sits inside the same comment node as the attribution banner, on a separate 
 
 **Recovery section**: what to do when a deploy broke something. Node-RED has built-in version history via the Deploy menu's "Restore previous deployment".
 
-**Pre-delivery disk check**: verify the flow JSON exists, parses as valid JSON, the attribution comment node is the first node, and the README has all required sections. If anything is missing or empty: STOP, fix, or ask the user.
-
-**Attribution**: per `node-red/SKILL.md` Code Attribution. The flow JSON gets a comment node at the top, README gets blockquote banner form at the top under the H1 title.
+**Pre-delivery disk check**: verify the flow JSON exists, parses as valid JSON, the install-method comment node is the first node, and the README has all required sections. If anything is missing or empty: STOP, fix, or ask the user.
 
 The deliverable format spec lives in `aurora/references/deliverables/manual-format.md`. When in doubt, the spec wins.
 

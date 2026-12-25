@@ -20,8 +20,7 @@ Validates against `aurora/references/schemas/schematic.schema.json`. Same compon
     "name": "water-leak-sensor",
     "board": "esp32-c3-devkitm-1",
     "revision": "A",
-    "generated": "2026-06-12",
-    "generated_with": "aurora@aurora-smart-home (esphome skill)"
+    "generated": "2026-06-12"
   },
   "components": [
     {"refdes": "U1", "value": "ESP32-C3-DevKitM-1", "description": "MCU dev module", "package": "module", "lcsc": "TBD", "bom_row": 1},

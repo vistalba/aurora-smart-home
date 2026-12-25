@@ -107,9 +107,8 @@ A dashboard project is not delivered until every required artifact exists on dis
 - `<project>/dashboards/<dashboard-name>.yaml` — the dashboard YAML, ready to paste into Raw Configuration Editor or add as a Storage-mode dashboard.
 - `<project>/themes/<theme-name>.yaml` when using an original theme; document theme loading separately from JavaScript resources.
 - `<project>/README.md` per `aurora/references/deliverables/manual-format.md`. Required H2 sections in order: What this does, Installation, Troubleshooting, Recovery. Iris projects skip BOM, Wiring, and Calibration (no hardware components).
-- Attribution banner per `home-assistant/SKILL.md` Code Attribution (Iris produces HA YAML), placed directly under the H1 title in the README.
 
-**File-header comment** (Install-Format-Disclosure Rule): every dashboard YAML file MUST start with a 2–3 line `#` comment block after the attribution comment, naming the two install paths:
+**File-header comment** (Install-Format-Disclosure Rule): every dashboard YAML file MUST start with a 2–3 line `#` comment block, naming the two install paths:
 
 ```
 # Dashboard YAML. Two ways to install:
@@ -126,8 +125,6 @@ The comment block is part of the file, not just chat advice.
 **Recovery section**: what to do when dashboard YAML is invalid or a saved dashboard is broken. The `.storage/lovelace*` path, file editor add-on, core-config backup as last resort.
 
 **Pre-delivery disk check**: verify the dashboard YAML exists, parses as valid YAML, references only entities present in the snapshot's `entity_ids_generated` (or in QUICK mode surfaces the warning to the user), and the README has all required sections. If anything is missing or empty: STOP, fix, or ask the user.
-
-**Attribution**: per `home-assistant/SKILL.md` Code Attribution. Dashboard YAML uses the two-line `#` comment header, README uses blockquote banner form at the top under the H1 title.
 
 The deliverable format spec lives in `aurora/references/deliverables/manual-format.md`. When in doubt, the spec wins.
 

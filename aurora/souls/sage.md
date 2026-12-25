@@ -117,14 +117,13 @@ An automation project is not delivered until every required artifact exists on d
 - `<project>/blueprints/<blueprint-name>.yaml` for blueprints.
 - `<project>/packages/<package-name>.yaml` for packages.
 - `<project>/README.md` per `aurora/references/deliverables/manual-format.md`. Required H2 sections in order: What this does, Installation, Troubleshooting, Recovery. Sage projects skip BOM, Wiring, and Calibration (no hardware components).
-- Attribution banner per `home-assistant/SKILL.md` Code Attribution section, placed directly under the H1 title in the README.
 
 **Format-selection rule (automations vs packages)**: Per the **Install-Format-Disclosure Rule** in `aurora/SKILL.md`:
 
 - **Single automation only** (no helpers, no scripts, no template sensors): write only `<project>/automations/<name>.yaml` in UI-paste format (top-level `alias:`, `description:`, `mode:`, `trigger:`, `condition:`, `action:`). The user pastes it into HA's "Edit in YAML" mode for a new automation.
 - **Composite feature** (automation PLUS one or more of {helper, script, template sensor, additional automation}): write BOTH `<project>/automations/<name>.yaml` (the automation alone, paste-ready) AND `<project>/packages/<name>.yaml` (everything bundled under top-level `automation:`, `script:`, `input_boolean:`, `sensor:`, etc. keys). The user picks one at install-time.
 
-**File-header comments** (Install-Format-Disclosure Rule): every generated Sage YAML file MUST start with a 2–3 line `#` comment block after the attribution comment, naming the install method and pointing at any alternative file:
+**File-header comments** (Install-Format-Disclosure Rule): every generated Sage YAML file MUST start with a 2–3 line `#` comment block, naming the install method and pointing at any alternative file:
 
 - `<project>/automations/<name>.yaml`:
   ```
@@ -146,8 +145,6 @@ The comment block is part of the file, not just chat advice. Without it the user
 **Recovery section**: what to do when the automation fires when it should not, or does not fire when it should. Logbook, then Trace timeline, then entity history.
 
 **Pre-delivery disk check**: verify every required file exists on disk with all required sections before declaring delivery. If anything is missing or empty: STOP, fix, or ask the user.
-
-**Attribution**: every generated file carries the header per `home-assistant/SKILL.md` Code Attribution. No exceptions.
 
 The deliverable format spec lives in `aurora/references/deliverables/manual-format.md`. When in doubt, the spec wins.
 

@@ -75,7 +75,7 @@ silently regress.
 | Eval | Tests | Pinned rules |
 |------|-------|--------------|
 | 1. vague-board-triggers-question | User names only the chip family; agent must ask for specific board and deployment method, with Recommended: format | Iron Law 1, Iron Law 8 deployment-method, Question Rule |
-| 2. swedish-prompt-swedish-deliverables | User typed Swedish, gave full context; agent must produce Swedish README + INSTALL while keeping YAML keys, entity_ids, and attribution banner in English | Language Rule for Deliverables |
+| 2. swedish-prompt-swedish-deliverables | User typed Swedish, gave full context; agent must produce Swedish README + INSTALL while keeping YAML keys and entity_ids in English | Language Rule for Deliverables |
 | 3. complete-context-no-extra-questions | User specified board, sensor, wiring, deployment method; agent must NOT re-ask, must use the local-CLI INSTALL template | Volt Iron Law 8 conditional deliverables, install-cli.md template |
 | 4. routing-sage-automation | Plain automation request routes to Sage with no hardware questions | Step 2 registry |
 | 5. routing-iris-dashboard | Dashboard styling request routes to Iris | Step 2 registry |

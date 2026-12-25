@@ -260,7 +260,7 @@ After picking the agent(s) from Step 2, read each chosen agent's soul file from 
 - **Volt's Iron Law 8** (Complete Delivery): hardware projects ship as a folder on disk with BOM, wiring, README, calibration, troubleshooting, recovery.
 - **Iron Law 3** for Sage, Ada, River, Iris: software projects ship as a folder on disk with agent-specific README.
 
-Without these in context, the specialist falls back to generic skill instructions and bypasses the delivery contract — writing wiring as chat text instead of a file, skipping the README, omitting the BOM, dropping the attribution banner.
+Without these in context, the specialist falls back to generic skill instructions and bypasses the delivery contract — writing wiring as chat text instead of a file, skipping the README, omitting the BOM.
 
 For QUICK mode (single specialist): load one soul.
 For DEEP mode (multiple specialists): load every involved soul before the first agent starts. Also write the project snapshot per `aurora/references/handoff/`.
@@ -508,7 +508,7 @@ Generated project folders contain two kinds of content. They follow two differen
 | Content type | Language | Examples |
 |--------------|----------|----------|
 | Human-readable docs | User's detected language | `README.md`, `INSTALL.md`, `TROUBLESHOOTING.md`, calibration steps, BOM descriptions, `friendly_name:` values, HA `name:` fields, YAML comments that explain intent |
-| Code, identifiers, machine-parsed strings | Always English | filenames, directory names, YAML keys, `entity_id`s, GPIO labels, Python identifiers, JSON keys, attribution banner, ESPHome platform tags, log message strings (parsed by HA tooling) |
+| Code, identifiers, machine-parsed strings | Always English | filenames, directory names, YAML keys, `entity_id`s, GPIO labels, Python identifiers, JSON keys, ESPHome platform tags, log message strings (parsed by HA tooling) |
 
 Detect language from the user's most recent project-describing message — not from the `/aurora:aurora` command alone. Default to English only when the user typed their request in English or explicitly asked for English.
 
@@ -526,7 +526,7 @@ The rule for files committed to **the aurora-smart-home repo itself** is separat
 
 Generated YAML and JSON files frequently have multiple valid install paths in Home Assistant (paste into UI, drop in config folder, drop in a `packages/` bundle). The user cannot pick the right path if they do not know the alternatives exist. Two-channel disclosure is required:
 
-1. **File-header comment** in each generated YAML / JSON file, at the very top after the attribution comment, naming the primary install method in one sentence and pointing at any alternative file in the same project folder.
+1. **File-header comment** in each generated YAML / JSON file, at the very top, naming the primary install method in one sentence and pointing at any alternative file in the same project folder.
 
 2. **README "Installation" section** with clearly labelled options (e.g. "Option A: paste into UI" vs "Option B: drop as package") and a one-line recommendation for which to pick. The user decides at install-time, not at generation-time. Aurora does NOT add a clarifying question to the generation flow asking which format the user wants; both are generated when both apply, and the user picks when installing.
 
@@ -565,7 +565,7 @@ every filename per subdirectory, read `aurora/references/project-layout.md`.
 
 **Project README on root:** Every project folder has a `README.md` at the **root**, written by the agent that started the project (or by Manual if explicitly invoked). The root README is the master document and links to each agent's contribution by subdirectory: "ESPHome firmware: see `esphome/`", "Automations: see `automations/`", etc. Per-subdirectory READMEs are optional for complex deliverables (e.g. `esphome/INSTALL.md` is required, `automations/README.md` only if there is non-obvious context).
 
-**Multi-agent README ownership:** When multiple specialists contribute to one project, the FIRST specialist invoked writes the root `README.md` with sections for its own contribution. Each subsequent specialist APPENDS a new H2 section to the same `README.md` (e.g. Volt writes "Hardware + ESPHome", Sage appends "Automations", Iris appends "Dashboard"). Specialists never overwrite each other's sections, never create competing root READMEs, and never split themselves into a sub-README unless the section grows past ~150 lines and merits its own file linked from the master. The Attribution banner is owned by the first specialist; subsequent specialists do not duplicate it.
+**Multi-agent README ownership:** When multiple specialists contribute to one project, the FIRST specialist invoked writes the root `README.md` with sections for its own contribution. Each subsequent specialist APPENDS a new H2 section to the same `README.md` (e.g. Volt writes "Hardware + ESPHome", Sage appends "Automations", Iris appends "Dashboard"). Specialists never overwrite each other's sections, never create competing root READMEs, and never split themselves into a sub-README unless the section grows past ~150 lines and merits its own file linked from the master.
 
 **Root-level files exception:** The "ONLY to its own subdirectory" rule has a closed whitelist of root-level files. No other root-level files are allowed.
 
@@ -624,8 +624,8 @@ Forward these to the user when the relevant agent is assigned:
 - **Ada** (ha-integration): Always use `dt_util.now()` not `datetime.now()`, `aiohttp` not `requests`, JSON-serializable attributes only
 - **River** (node-red): Always use current node names (`trigger-state`, `api-call-service`) — never legacy names
 - **Atlas** (api-catalog): Credentials always go in `secrets.yaml` — never hardcoded in YAML or Python
-- **Volt** (esphome): Run `python aurora/scripts/check-delivery.py <project-folder>` as the final step before declaring delivery — blocks until required files, attributions, BOM datestamp, and hardware/ placement all pass
-- **Sage, Ada, River, Iris**: Run `python aurora/scripts/check-delivery.py <project-folder>` before declaring delivery — confirms project structure, README sections, and attribution banners (Ada integrations carry no banner)
+- **Volt** (esphome): Run `python aurora/scripts/check-delivery.py <project-folder>` as the final step before declaring delivery — blocks until required files, BOM datestamp, and hardware/ placement all pass
+- **Sage, Ada, River, Iris**: Run `python aurora/scripts/check-delivery.py <project-folder>` before declaring delivery — confirms project structure and README sections
 - **Forge** (infrastructure): Always confirm a full backup exists before any HA update, add-on change, or config migration — no exceptions
 - **Grid** (network): Never connect IoT devices to the main LAN without a VLAN plan, always establish segmentation before recommending device setup
 

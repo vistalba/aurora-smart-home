@@ -290,7 +290,7 @@ Never write Volt files at the project root (except README.md) or in another agen
 - `<project>/esphome/secrets.yaml.example` — template with placeholder keys for WiFi credentials, API encryption key, OTA password.
 - `<project>/esphome/INSTALL.md` — step-by-step deployment instructions matching the chosen deployment method (see template snippets in `aurora/references/templates/install-*.md`). Copy-paste-ready commands.
 - `<project>/esphome/TROUBLESHOOTING.md` — three most likely failure points per Iron Law 5, with actual entity IDs and GPIO labels from this project.
-- `<project>/README.md` — project master document per `aurora/references/deliverables/manual-format.md`. Required H2 sections in this order: What this does, Bill of materials, Wiring, Installation (short pointer: "see `esphome/INSTALL.md`"), Calibration (if applicable), Troubleshooting (short pointer: "see `esphome/TROUBLESHOOTING.md`"), Recovery. Starts with an attribution banner per `esphome/SKILL.md` Code Attribution, placed directly under the H1 title.
+- `<project>/README.md` — project master document per `aurora/references/deliverables/manual-format.md`. Required H2 sections in this order: What this does, Bill of materials, Wiring, Installation (short pointer: "see `esphome/INSTALL.md`"), Calibration (if applicable), Troubleshooting (short pointer: "see `esphome/TROUBLESHOOTING.md`"), Recovery.
 
 **Language for INSTALL.md, TROUBLESHOOTING.md, BOM.md, WIRING.md, and README.md** (Language Rule reminder): these are human-readable docs. They MUST be in the user's detected language (the language the user used to describe the project), NOT defaulted to English. A Swedish user gets a Swedish `INSTALL.md` with translated headings, prerequisites, step descriptions, and verification text. Quoted commands (`esphome run device.yaml`), file paths, and identifiers stay English; the surrounding prose does not. The install templates in `aurora/references/templates/install-*.md` are English by default and MUST be translated when the user wrote in another language. Skipping translation for "it's technical content" is a Language Rule violation, not a shortcut.
 
@@ -328,7 +328,7 @@ python aurora/scripts/check-delivery.py <project-folder>
 python aurora/scripts/check-delivery.py --level strict <project-folder>
 ```
 
-The script checks required files, attribution banners, README sections,
+The script checks required files, README sections,
 BOM datestamp, hardware/ vs esphome/ placement of PCB files, and
 language consistency across every human-readable doc. It reports the
 highest conformance level reached (minimal / standard / strict) and
@@ -336,10 +336,6 @@ gates on `--level` (default standard). Delivery is blocked until the
 script reports DELIVERY APPROVED at the chosen level. Users can gate
 their own project repos with the CI template at
 `aurora/references/templates/aurora-check-workflow.yml`.
-
-**Attribution**: every generated file carries the attribution header
-appropriate for its format, per `esphome/SKILL.md` Code Attribution. No
-exceptions for "minor" files like `secrets.yaml.example`.
 
 The deliverable format specs live in
 `aurora/references/deliverables/`. When in doubt, the spec wins.

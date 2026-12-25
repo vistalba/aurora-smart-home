@@ -7,7 +7,6 @@ on disk in the project folder. The law enforces:
 - Required README sections (manual format).
 - An estimated price column in the BOM, with a date stamp.
 - A pre-delivery disk check.
-- Attribution in every generated file.
 
 These tests do not run Volt. They lock the law's contract in the soul
 file so silent edits cannot weaken it.
@@ -119,16 +118,6 @@ def test_law_8_requires_disk_check(law_8_text):
         "Iron Law 8 does not require a pre-delivery disk check. Without "
         "this, Volt can declare delivery on a project that exists only "
         "in chat output."
-    )
-
-
-def test_law_8_requires_attribution(law_8_text):
-    """Every generated file must carry attribution per esphome SKILL.md."""
-    text_lower = law_8_text.lower()
-    assert "attribution" in text_lower, (
-        "Iron Law 8 does not mention attribution. Bug 1 from the user "
-        "session (banner missing from generated YAML) was the reason this "
-        "law exists."
     )
 
 

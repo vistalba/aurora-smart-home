@@ -33,7 +33,6 @@
 - [ ] My changes generate no new warnings or errors
 
 ### For Templates
-- [ ] Template includes attribution header
 - [ ] Uses `!secret` for all credentials
 - [ ] Tested with actual hardware (if applicable)
 - [ ] Added to appropriate README/index
