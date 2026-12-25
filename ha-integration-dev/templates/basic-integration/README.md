@@ -19,6 +19,7 @@ Minimal starter template for a Home Assistant custom integration with config flo
 | `sensor.py` | Basic sensor entity |
 | `manifest.json` | Integration metadata |
 | `strings.json` | UI labels for config flow |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 

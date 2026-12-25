@@ -21,6 +21,7 @@ A Home Assistant conversation agent powered by LLMs (Ollama, OpenAI, Anthropic).
 | `const.py` | Configuration constants |
 | `manifest.json` | Integration metadata |
 | `strings.json` | UI strings |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Supported Providers
 

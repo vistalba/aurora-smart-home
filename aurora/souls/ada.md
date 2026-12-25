@@ -114,7 +114,8 @@ A custom integration is not delivered until every required file exists on disk. 
 - `<project>/custom_components/<integration_id>/const.py`
 - `<project>/custom_components/<integration_id>/config_flow.py` (when the integration uses one)
 - Platform files (`sensor.py`, `binary_sensor.py`, `switch.py`, etc.) in `<project>/custom_components/<integration_id>/` per the entity domains the integration provides.
-- `<project>/custom_components/<integration_id>/strings.json` and `<project>/custom_components/<integration_id>/translations/en.json`
+- `<project>/custom_components/<integration_id>/strings.json` and `<project>/custom_components/<integration_id>/translations/en.json` (complete, it is the fallback), plus `translations/<lang>.json` for the display language per the Language Rule when it is not English.
+- Entity names always come from `translation_key` with `_attr_has_entity_name = True`, never from a hardcoded name. `_attr_name = None` for the main entity of a device is fine.
 - `<project>/README.md` per `aurora/references/deliverables/manual-format.md`
 
 **Additional files for HACS-ready projects** (when the user asks for HACS preparation):

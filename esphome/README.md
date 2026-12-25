@@ -16,7 +16,7 @@ Complete **ESPHome device firmware** assistant for Claude Code. Create, configur
 
 1. **Add the marketplace**
    ```
-   /plugin marketplace add tonylofgren/aurora-smart-home
+   /plugin marketplace add vistalba/aurora-smart-home
    ```
 
 2. **Install aurora** (since v1.3, ESPHome ships as part of the single aurora plugin)
@@ -467,7 +467,7 @@ sensor:
 
 1. **Check the troubleshooting guide**: [troubleshooting.md](references/troubleshooting.md)
 2. **Ask Claude**: "Fix this error: [paste error message]"
-3. **GitHub Issues**: [Report bugs](https://github.com/tonylofgren/aurora-smart-home/issues)
+3. **GitHub Issues**: [Report bugs](https://github.com/vistalba/aurora-smart-home/issues)
 
 ---
 

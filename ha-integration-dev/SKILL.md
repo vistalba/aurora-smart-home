@@ -20,7 +20,9 @@ Reference skill for developing Home Assistant custom integrations in Python.
 
 ## Output Language
 
-Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+Chat in the user's language, but write every file in English, including comments and docs. Exceptions: display names in Home Assistant (below), translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
+Display names in Home Assistant use the language of the user's instance, or English if it is unknown. Never hardcode them: use `translation_key`, a complete `translations/en.json`, and `translations/<lang>.json` for that language.
 
 ## The Iron Law
 
@@ -70,6 +72,7 @@ Watch out for these Iron Law violations:
 | "datetime.now() is fine" | WRONG. Use `dt_util.now()` for timezone-aware timestamps |
 | "I'll store the dataclass in attributes" | WRONG. Convert to dict or extract primitive fields |
 | "requests is simpler" | WRONG. Use aiohttp or async_get_clientsession |
+| "I'll hardcode the entity name" | WRONG. Use `translation_key` plus `translations/<lang>.json` so names follow the instance language |
 | "I'll add unique_id later" | NO. Entities without unique_id can't be customized |
 | "This API doesn't need rate limiting" | WRONG. Always implement backoff |
 | "I'll skip the coordinator for simplicity" | NO. Coordinator centralizes error handling |

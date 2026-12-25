@@ -85,7 +85,7 @@ Aurora Smart Home gives Claude deep expertise in four areas of home automation:
 Run these commands in Claude Code (one at a time):
 
 ```bash
-/plugin marketplace add tonylofgren/aurora-smart-home
+/plugin marketplace add vistalba/aurora-smart-home
 /plugin install aurora@aurora-smart-home
 ```
 
@@ -1445,7 +1445,7 @@ The skill debugs and fixes its own output.
 
 **Q: Can I use these skills in my own language?**
 
-Yes. Communicate with Claude in any language - English, German, etc. Claude replies in your language, but everything it generates (code, comments, file names, README and other docs) is in English. Exceptions are translation files and documents you explicitly ask for in another language.
+Yes. Communicate with Claude in any language - English, German, etc. Claude replies in your language, but everything it generates (code, comments, file names, README and other docs) is in English. Exceptions are display names in Home Assistant, which follow the language of your instance (English if unknown), translation files, and documents you explicitly ask for in another language.
 
 ---
 

@@ -46,7 +46,7 @@ class MyBluetoothSensorDescription(SensorEntityDescription):
 SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
     MyBluetoothSensorDescription(
         key="battery",
-        name="Battery",
+        translation_key="battery",
         native_unit_of_measurement=PERCENTAGE,
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
@@ -55,7 +55,7 @@ SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
     ),
     MyBluetoothSensorDescription(
         key="temperature",
-        name="Temperature",
+        translation_key="temperature",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -64,7 +64,7 @@ SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
     ),
     MyBluetoothSensorDescription(
         key="rssi",
-        name="Signal Strength",
+        translation_key="rssi",
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         state_class=SensorStateClass.MEASUREMENT,

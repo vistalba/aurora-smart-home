@@ -18,6 +18,8 @@ Template for integrations that poll a cloud or local API at regular intervals us
 | `sensor.py` | Sensor entities with EntityDescription |
 | `const.py` | Constants, update interval |
 | `manifest.json` | Integration metadata with requirements |
+| `strings.json` | Entity names |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 

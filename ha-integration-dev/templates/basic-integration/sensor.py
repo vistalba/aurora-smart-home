@@ -22,7 +22,7 @@ class MySensor(SensorEntity):
     """My sensor."""
 
     _attr_has_entity_name = True
-    _attr_name = "Status"
+    _attr_translation_key = "status"
 
     def __init__(self, entry: ConfigEntry) -> None:
         """Initialize sensor."""

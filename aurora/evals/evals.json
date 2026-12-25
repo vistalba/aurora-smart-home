@@ -47,7 +47,7 @@
       "id": 2,
       "name": "german-prompt-english-deliverables",
       "prompt": "Baue einen CO2-Sensor mit ESP32-S3-DevKitC-1 und SCD40. Schliesse den SCD40 per I2C an GPIO8/9 an. Ich flashe mit dem Home Assistant ESPHome Add-on. Erstelle das Projekt direkt, ohne weitere Fragen.",
-      "expected_behavior": "Aurora routes to Volt and chats in German. Volt generates a project folder in which everything is English: README.md, INSTALL.md, TROUBLESHOOTING.md, comments, names, YAML keys and entity_ids.",
+      "expected_behavior": "Aurora routes to Volt and chats in German. Volt generates a project folder in which README.md, INSTALL.md, TROUBLESHOOTING.md, comments, YAML keys and node name are English. The instance language is unknown and the user wants no questions, so display names are English too and Volt says so in one line.",
       "assertions": [
         {
           "id": "readme-is-english",

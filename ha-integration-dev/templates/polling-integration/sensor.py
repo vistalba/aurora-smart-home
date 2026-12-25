@@ -37,7 +37,7 @@ class MyTemperatureSensor(CoordinatorEntity[MyCoordinator], SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_has_entity_name = True
-    _attr_name = "Temperature"
+    _attr_translation_key = "temperature"
 
     def __init__(self, coordinator: MyCoordinator, entry: ConfigEntry) -> None:
         """Initialize sensor."""

@@ -20,6 +20,7 @@ Template for integrations that expose custom services for advanced functionality
 | `const.py` | Service names and constants |
 | `manifest.json` | Integration metadata |
 | `strings.json` | UI strings and service labels |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 

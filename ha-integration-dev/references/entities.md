@@ -1241,7 +1241,7 @@ class MyEntity(CoordinatorEntity, SensorEntity):
 ### DO
 
 - Always set `unique_id` (required for entity customization)
-- Use `_attr_has_entity_name = True` for proper naming
+- Use `_attr_has_entity_name = True` with `_attr_translation_key` so names follow the instance language; the `_attr_name` strings in the snippets above are shorthand only (see Translations in `config-flow.md`)
 - Inherit from `CoordinatorEntity` for automatic updates
 - Set appropriate `device_class` for automatic icons/units
 - Use `EntityCategory` for config/diagnostic entities

@@ -21,7 +21,9 @@ Reference skill for Home Assistant configuration and automation.
 
 ## Output Language
 
-Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+Chat in the user's language, but write every file in English, including comments and docs. Exceptions: display names in Home Assistant (below), translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
+Display names in Home Assistant use the language of the user's instance, or English if it is unknown. Write `name:`, `alias:` and titles in that language, and keep IDs English via YAML keys and `default_entity_id:`.
 
 ## The Iron Law
 

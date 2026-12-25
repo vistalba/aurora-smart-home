@@ -1029,6 +1029,23 @@ translations/
 └── fr.json     # French (optional)
 ```
 
+Home Assistant loads only `translations/<lang>.json` for custom integrations; `strings.json` is compiled for core integrations only. `en.json` must be complete because it is the fallback for every missing language or key. Write every string in full: `[%key:common::...%]` references are not resolved.
+
+### Entity Names
+
+Never hardcode entity names. Set `_attr_has_entity_name = True` plus a `translation_key`, and Home Assistant shows the name in the language of the instance:
+
+```python
+_attr_has_entity_name = True
+_attr_translation_key = "target_humidity"
+```
+
+```json
+{"entity": {"sensor": {"target_humidity": {"name": "Target humidity"}}}}
+```
+
+`translations/de.json` holds the same structure with `"name": "Zielfeuchte"`. For languages such as German, Home Assistant also derives the `entity_id` from the translated name.
+
 ### Translation File Format
 
 ```json

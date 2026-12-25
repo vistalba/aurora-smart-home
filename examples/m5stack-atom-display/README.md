@@ -97,7 +97,7 @@ The Roboto family is Apache 2.0 licensed and available from Google Fonts: https:
 1. **Clone or download this example folder**:
 
    ```bash
-   git clone https://github.com/tonylofgren/aurora-smart-home.git
+   git clone https://github.com/vistalba/aurora-smart-home.git
    cd aurora-smart-home/examples/m5stack-atom-display
    ```
 
