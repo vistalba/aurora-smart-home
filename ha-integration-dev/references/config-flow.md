@@ -205,7 +205,6 @@ from homeassistant.const import (
     CONF_USERNAME,
     CONF_PASSWORD,
     CONF_API_KEY,
-    CONF_SCAN_INTERVAL,
 )
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
@@ -524,10 +523,12 @@ class MyConfigFlow(ConfigFlow, domain=DOMAIN):
         config_entry: ConfigEntry,
     ) -> MyOptionsFlow:
         """Get the options flow."""
-        return MyOptionsFlow(config_entry)
+        return MyOptionsFlow()
 ```
 
 ### Options Flow Handler
+
+Never offer the polling interval as a field, neither here nor in the config flow. The developer chooses it (Quality Scale rule `appropriate-polling`).
 
 ```python
 from homeassistant.config_entries import ConfigEntry, OptionsFlow
@@ -536,10 +537,6 @@ from homeassistant.core import callback
 
 class MyOptionsFlow(OptionsFlow):
     """Handle options flow."""
-
-    def __init__(self, config_entry: ConfigEntry) -> None:
-        """Initialize options flow."""
-        self.config_entry = config_entry
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -556,10 +553,10 @@ class MyOptionsFlow(OptionsFlow):
             data_schema=vol.Schema(
                 {
                     vol.Optional(
-                        CONF_SCAN_INTERVAL,
-                        default=options.get(CONF_SCAN_INTERVAL, 60),
+                        "history_days",
+                        default=options.get("history_days", 7),
                     ): NumberSelector(
-                        NumberSelectorConfig(min=10, max=3600)
+                        NumberSelectorConfig(min=1, max=30)
                     ),
                     vol.Optional(
                         "enable_notifications",
@@ -576,15 +573,8 @@ class MyOptionsFlow(OptionsFlow):
 # In __init__.py or coordinator
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up integration."""
-    # Get options (with defaults from data)
-    scan_interval = entry.options.get(
-        CONF_SCAN_INTERVAL,
-        entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-    )
-
     coordinator = MyCoordinator(
-        hass,
-        update_interval=timedelta(seconds=scan_interval),
+        hass, entry, history_days=int(entry.options.get("history_days", 7))
     )
 
     # Listen for options updates
@@ -616,11 +606,11 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         "title": "Options",
         "description": "Configure integration options",
         "data": {
-          "scan_interval": "Update Interval",
+          "history_days": "Days of history",
           "enable_notifications": "Enable Notifications"
         },
         "data_description": {
-          "scan_interval": "How often to poll for updates (seconds)"
+          "history_days": "How many days of history to load"
         }
       }
     }
@@ -1071,7 +1061,7 @@ _attr_translation_key = "target_humidity"
       "init": {
         "title": "Options",
         "data": {
-          "scan_interval": "Update Interval"
+          "history_days": "Days of history"
         }
       }
     }

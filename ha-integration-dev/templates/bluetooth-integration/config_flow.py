@@ -14,6 +14,7 @@ import voluptuous as vol
 
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
+    async_ble_device_from_address,
     async_discovered_service_info,
 )
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
@@ -90,13 +91,19 @@ class MyBluetoothConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            address = user_input[CONF_ADDRESS]
+            address = user_input[CONF_ADDRESS].upper()
 
             # Validate address format
             if not self._is_valid_address(address):
                 errors["base"] = "invalid_address"
+            elif not async_ble_device_from_address(
+                self.hass, address, connectable=True
+            ):
+                # Out of range, or connected to another device
+                errors["base"] = "cannot_connect"
             else:
-                await self.async_set_unique_id(address)
+                # Do not abort when a discovery flow for the device is open
+                await self.async_set_unique_id(address, raise_on_progress=False)
                 self._abort_if_unique_id_configured()
 
                 return self.async_create_entry(
@@ -130,9 +137,6 @@ class MyBluetoothConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
-            description_placeholders={
-                "no_devices": "No devices found. Enter address manually."
-            },
         )
 
     async def _async_get_discovered_devices(self) -> dict[str, str]:

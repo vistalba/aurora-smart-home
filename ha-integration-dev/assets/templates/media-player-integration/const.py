@@ -1,12 +1,10 @@
 """Constants for Media Player Integration."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "my_media_player"
 
-# Config entry data keys
-CONF_DEVICE_ID: Final = "device_id"
-
-# Default values
-DEFAULT_SCAN_INTERVAL: Final = 30
+# Fixed by the developer to fit the data, not a user option
+DEFAULT_SCAN_INTERVAL: Final = timedelta(seconds=30)

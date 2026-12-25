@@ -43,7 +43,7 @@ my-integration/
 {
   "name": "My Integration",
   "render_readme": true,
-  "homeassistant": "2024.1.0"
+  "homeassistant": "2025.2.0"
 }
 ```
 
@@ -188,7 +188,8 @@ Refresh data from device.
 ### Requirements
 
 1. **Quality Standards**
-   - 100% test coverage
+   - All Bronze rules of the Integration Quality Scale
+   - 100% test coverage of `config_flow.py`, more than 95% of every module for Silver
    - Type hints everywhere
    - Follows coding guidelines
    - No blocking I/O
@@ -247,19 +248,17 @@ from .const import DOMAIN, CONF_HOST
   "documentation": "https://www.home-assistant.io/integrations/my_integration",
   "iot_class": "cloud_polling",
   "requirements": ["my-api-lib==1.0.0"],
-  "quality_scale": "silver"
+  "quality_scale": "bronze"
 }
 ```
 
+Only the core team grants this value. Add a `quality_scale.yaml` with the status of every rule next to the manifest.
+
 ### Quality Scale
 
-| Level | Requirements |
-|-------|--------------|
-| No score | Basic functionality |
-| Bronze | config_flow, unique_id, tests |
-| Silver | + diagnostics, reconfigure |
-| Gold | + repairs, entity naming |
-| Platinum | Full feature compliance |
+New core integrations must reach **Bronze**. The rules of all tiers, how to use them and the links to the official documentation, which is the source of truth, are in `quality-scale.md`.
+
+Custom integrations (HACS or manual) always use `"quality_scale": "custom"`, and never claim a tier.
 
 ### Contribution Process
 

@@ -322,7 +322,7 @@ async def _async_update_data(self):
 
 ### 13. Options Flow
 
-**You:** Add options flow to change polling interval after setup
+**You:** Add options flow to change the history length after setup
 
 **What you get:**
 ```python
@@ -335,14 +335,14 @@ class OptionsFlow(config_entries.OptionsFlow):
             step_id="init",
             data_schema=vol.Schema({
                 vol.Optional(
-                    CONF_SCAN_INTERVAL,
-                    default=self.config_entry.options.get(
-                        CONF_SCAN_INTERVAL, 30
-                    ),
-                ): vol.All(vol.Coerce(int), vol.Range(min=10, max=300)),
+                    "history_days",
+                    default=self.config_entry.options.get("history_days", 7),
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=30)),
             }),
         )
 ```
+
+The polling interval is never an option. The developer chooses one that fits the data (Quality Scale rule `appropriate-polling`).
 
 ---
 
@@ -393,17 +393,12 @@ async def async_setup_entry(hass, entry):
     coordinator = MyCoordinator(hass, api)
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 async def async_unload_entry(hass, entry):
-    unload_ok = await hass.config_entries.async_unload_platforms(
-        entry, PLATFORMS
-    )
-    if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 ```
 
 ---
@@ -674,7 +669,7 @@ class SnapshotImage(CoordinatorEntity, ImageEntity):
 **What you get:**
 ```python
 async def async_setup_entry(hass, entry):
-    api = MyHubAPI(entry.data[CONF_API_KEY])
+    api = MyHubAPI(entry.data[CONF_API_KEY], async_get_clientsession(hass))
     devices = await api.get_devices()
 
     coordinators = {}
@@ -683,10 +678,8 @@ async def async_setup_entry(hass, entry):
         await coordinator.async_config_entry_first_refresh()
         coordinators[device.id] = coordinator
 
-    hass.data[DOMAIN][entry.entry_id] = {
-        "api": api,
-        "coordinators": coordinators,
-    }
+    # MyHubData is a dataclass, used as ConfigEntry[MyHubData]
+    entry.runtime_data = MyHubData(api=api, coordinators=coordinators)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 ```
@@ -742,14 +735,26 @@ class MySensor(CoordinatorEntity, SensorEntity):
 **What you get:**
 ```python
 # __init__.py
-async def async_setup_entry(hass, entry):
-    # ... coordinator setup ...
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
+async def async_setup(hass, config):
+    # Not in async_setup_entry: the service exists even if no entry is loaded
+    async_setup_services(hass)
+    return True
+
+# services.py
+@callback
+def async_setup_services(hass):
     async def handle_set_mode(call):
-        mode = call.data["mode"]
-        device_id = call.data.get("device_id")
-        coordinator = hass.data[DOMAIN][entry.entry_id]
-        await coordinator.api.set_mode(device_id, mode)
+        # Raises ServiceValidationError when the entry is missing or not loaded
+        entry = get_loaded_entry(hass, call.data["config_entry_id"])
+        coordinator = entry.runtime_data
+        try:
+            await coordinator.api.set_mode(call.data["mode"])
+        except ApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cannot_connect"
+            ) from err
         await coordinator.async_request_refresh()
 
     hass.services.async_register(
@@ -757,8 +762,8 @@ async def async_setup_entry(hass, entry):
         "set_mode",
         handle_set_mode,
         schema=vol.Schema({
+            vol.Required("config_entry_id"): cv.string,
             vol.Required("mode"): vol.In(["auto", "manual", "eco"]),
-            vol.Optional("device_id"): cv.string,
         }),
     )
 ```
@@ -773,10 +778,12 @@ async def async_setup_entry(hass, entry):
 ```python
 from homeassistant.core import SupportsResponse
 
-async def async_setup_entry(hass, entry):
+# services.py, called from async_setup
+@callback
+def async_setup_services(hass):
     async def handle_get_history(call):
-        days = call.data.get("days", 7)
-        history = await coordinator.api.get_history(days)
+        entry = get_loaded_entry(hass, call.data["config_entry_id"])
+        history = await entry.runtime_data.api.get_history(call.data["days"])
         return {"history": history, "count": len(history)}
 
     hass.services.async_register(
@@ -784,6 +791,7 @@ async def async_setup_entry(hass, entry):
         "get_history",
         handle_get_history,
         schema=vol.Schema({
+            vol.Required("config_entry_id"): cv.string,
             vol.Optional("days", default=7): vol.Coerce(int),
         }),
         supports_response=SupportsResponse.ONLY,
@@ -832,7 +840,7 @@ from homeassistant.components.diagnostics import async_redact_data
 TO_REDACT = {"api_key", "token", "password", "serial"}
 
 async def async_get_config_entry_diagnostics(hass, entry):
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "data": async_redact_data(coordinator.data, TO_REDACT),
@@ -992,7 +1000,7 @@ class EnergySensor(CoordinatorEntity, SensorEntity):
 ```json
 // manifest.json
 {
-  "quality_scale": "silver",
+  "quality_scale": "custom",
   "iot_class": "local_polling"
 }
 ```
@@ -1008,7 +1016,7 @@ class EnergySensor(CoordinatorEntity, SensorEntity):
 // hacs.json
 {
   "name": "My Integration",
-  "homeassistant": "2024.1.0"
+  "homeassistant": "2025.2.0"
 }
 ```
 
@@ -1129,9 +1137,11 @@ update_interval=timedelta(seconds=30)
 ```json
 // manifest.json - ensure requirements are listed
 {
-  "requirements": ["aiohttp>=3.8.0", "my-api-library==1.0.0"]
+  "requirements": ["my-api-library==1.0.0"]
 }
 ```
+
+Pin exact versions. Do not list packages Home Assistant ships, such as `aiohttp`.
 
 Also verify: package name in requirements matches pip install name
 
@@ -1167,13 +1177,17 @@ class MySensor(CoordinatorEntity, SensorEntity):
 - Close API connections
 
 ```python
+async def async_setup_entry(hass, entry):
+    # Runs on unload, and also when the setup fails
+    entry.async_on_unload(client.subscribe(handle_event))
+    # Cancelled on unload
+    entry.async_create_background_task(hass, client.listen(), "listener")
+    ...
+
 async def async_unload_entry(hass, entry):
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-    await coordinator.api.close()
-    # Cancel any running tasks
-    if coordinator._ws_task:
-        coordinator._ws_task.cancel()
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await entry.runtime_data.client.async_disconnect()
+    return unload_ok
 ```
 
 ---

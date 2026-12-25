@@ -237,13 +237,13 @@ class MyConversationAgent(conversation.AbstractConversationAgent):
 
     async def _handle_turn_on(self, text: str) -> str:
         """Handle turn on command."""
-        coordinator = self.hass.data[DOMAIN][self.entry.entry_id]
+        coordinator = self.entry.runtime_data
         await coordinator.client.async_turn_on()
         return "Done! I've turned it on."
 
     async def _handle_status(self, text: str) -> str:
         """Handle status query."""
-        coordinator = self.hass.data[DOMAIN][self.entry.entry_id]
+        coordinator = self.entry.runtime_data
         temp = coordinator.data.get("temperature")
         return f"The current temperature is {temp} degrees."
 ```
@@ -315,7 +315,8 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
     )
 
     # Check integration status
-    if DOMAIN not in hass.data:
+    loaded_entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not loaded_entries:
         info["status"] = "Not configured"
         return info
 
@@ -325,9 +326,9 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
     online_devices = 0
     errors = []
 
-    for entry_id, data in hass.data[DOMAIN].items():
+    for entry in loaded_entries:
         entries += 1
-        coordinator = data.get("coordinator")
+        coordinator = entry.runtime_data
 
         if coordinator:
             device_count = len(coordinator.data.get("devices", {}))
@@ -338,7 +339,6 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
             )
 
             if not coordinator.last_update_success:
-                entry = hass.config_entries.async_get_entry(entry_id)
                 errors.append(f"{entry.title}: Update failed")
 
     info["configured_hubs"] = entries
@@ -392,8 +392,8 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 # __init__.py
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up integration."""
-    # Store original options to compare
-    hass.data[DOMAIN][entry.entry_id]["original_options"] = dict(entry.options)
+    # MyData is the dataclass in runtime_data, keep the options to compare
+    entry.runtime_data = MyData(client, coordinator, dict(entry.options))
 
     entry.async_on_unload(entry.add_update_listener(async_options_updated))
     return True
@@ -401,64 +401,58 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle options update."""
-    original = hass.data[DOMAIN][entry.entry_id].get("original_options", {})
+    data = entry.runtime_data
+    original = data.original_options
     current = dict(entry.options)
 
     # Check what changed
-    scan_interval_changed = original.get("scan_interval") != current.get("scan_interval")
+    units_changed = original.get("units") != current.get("units")
     notification_changed = original.get("notifications") != current.get("notifications")
 
-    if scan_interval_changed:
-        # Update coordinator interval without full reload
-        coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-        coordinator.update_interval = timedelta(seconds=current["scan_interval"])
-        await coordinator.async_request_refresh()
+    if units_changed:
+        # Fetch the data in the new units without full reload
+        data.coordinator.units = current["units"]
+        await data.coordinator.async_request_refresh()
     elif notification_changed:
         # Just update notification settings
-        client = hass.data[DOMAIN][entry.entry_id]["client"]
-        await client.async_update_notifications(current["notifications"])
+        await data.client.async_update_notifications(current["notifications"])
     else:
         # Full reload for other changes
         await hass.config_entries.async_reload(entry.entry_id)
 
     # Update stored options
-    hass.data[DOMAIN][entry.entry_id]["original_options"] = current
+    data.original_options = current
 ```
 
 ### Pattern 3: Options in Coordinator
+
+The polling interval is not an option. The developer chooses it (Quality Scale rule `appropriate-polling`).
 
 ```python
 # coordinator.py
 class MyCoordinator(DataUpdateCoordinator):
     """Coordinator with configurable options."""
 
+    config_entry: MyConfigEntry
+
     def __init__(
         self,
         hass: HomeAssistant,
-        entry: ConfigEntry,
+        entry: MyConfigEntry,
     ) -> None:
         """Initialize coordinator."""
-        # Get interval from options with fallback to data
-        interval = entry.options.get(
-            CONF_SCAN_INTERVAL,
-            entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-        )
-
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=DOMAIN,
-            update_interval=timedelta(seconds=interval),
+            update_interval=DEFAULT_SCAN_INTERVAL,
         )
-        self.entry = entry
 
-    def update_from_options(self) -> None:
-        """Update coordinator from entry options."""
-        interval = self.entry.options.get(
-            CONF_SCAN_INTERVAL,
-            DEFAULT_SCAN_INTERVAL,
-        )
-        self.update_interval = timedelta(seconds=interval)
+    @property
+    def history_days(self) -> int:
+        """Return how many days of history to load."""
+        return int(self.config_entry.options.get("history_days", 7))
 ```
 
 ---
@@ -496,9 +490,9 @@ def websocket_get_devices(
     """Return list of devices."""
     devices = []
 
-    for entry_id, data in hass.data.get(DOMAIN, {}).items():
-        coordinator = data.get("coordinator")
-        if coordinator and coordinator.data:
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        coordinator = entry.runtime_data
+        if coordinator.data:
             for device_id, device_data in coordinator.data.get("devices", {}).items():
                 devices.append({
                     "id": device_id,
@@ -522,22 +516,34 @@ async def websocket_subscribe_updates(
 ) -> None:
     """Subscribe to device updates."""
 
+    coordinators = [
+        entry.runtime_data
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+    ]
+
     @callback
-    def forward_updates(data: dict) -> None:
-        """Forward coordinator updates to websocket."""
+    def forward_updates() -> None:
+        """Forward the devices of all entries to the websocket."""
+        devices = {}
+        for coordinator in coordinators:
+            devices.update(coordinator.data.get("devices", {}))
         connection.send_message(
-            websocket_api.event_message(
-                msg["id"],
-                {"devices": data.get("devices", {})},
-            )
+            websocket_api.event_message(msg["id"], {"devices": devices})
         )
 
     # Subscribe to coordinator updates
-    for entry_id, data in hass.data.get(DOMAIN, {}).items():
-        coordinator = data.get("coordinator")
-        if coordinator:
-            unsub = coordinator.async_add_listener(forward_updates)
-            connection.subscriptions[msg["id"]] = unsub
+    unsubs = [
+        coordinator.async_add_listener(forward_updates)
+        for coordinator in coordinators
+    ]
+
+    @callback
+    def unsubscribe() -> None:
+        """Remove all listeners when the client unsubscribes."""
+        for unsub in unsubs:
+            unsub()
+
+    connection.subscriptions[msg["id"]] = unsubscribe
 
     connection.send_result(msg["id"])
 ```
@@ -548,14 +554,9 @@ async def websocket_subscribe_updates(
 from .websocket import async_register_websocket_api
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up integration."""
-    # ... setup code ...
-
-    # Register websocket API (only once)
-    if not hass.data[DOMAIN]:
-        async_register_websocket_api(hass)
-
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the websocket API once, when the integration loads."""
+    async_register_websocket_api(hass)
     return True
 ```
 

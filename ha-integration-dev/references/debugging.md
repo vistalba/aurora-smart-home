@@ -57,10 +57,13 @@ Or via UI: Settings → System → Logs → (three dots) → Set log level
 from homeassistant.components.sensor import SensorEntity
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     """Set up debug sensors."""
     async_add_entities([
-        DebugSensor(hass.data[DOMAIN][entry.entry_id]["coordinator"]),
+        DebugSensor(entry.runtime_data),
     ])
 
 
@@ -388,7 +391,7 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data
 
     return {
         "config_entry": {

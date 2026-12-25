@@ -49,14 +49,14 @@ automation:
 
 ## Customization
 
-Edit `const.py` to define which keys from the JSON payload become sensors:
-
-```python
-DEFAULT_SENSORS = ["temperature", "humidity", "battery"]
-```
+Edit `SENSOR_DESCRIPTIONS` in `sensor.py` to define which keys from the JSON payload become sensors. Add the names to `strings.json` and `translations/en.json`.
 
 ## Security
 
 - Each webhook gets a unique random ID
 - Consider using HTTPS in production
 - Validate incoming data in your implementation
+
+## Quality Scale
+
+See `references/quality-scale.md` for the rules. Tests, documentation, brand images and `codeowners` are yours to add. The manifest uses `"quality_scale": "custom"`, as for every custom integration. Rules about testing a connection do not apply, because the external service calls Home Assistant.

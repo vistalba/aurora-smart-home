@@ -193,11 +193,11 @@ async def test_options_flow(
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"scan_interval": 120},
+        {"history_days": 14},
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_config_entry.options == {"scan_interval": 120}
+    assert mock_config_entry.options == {"history_days": 14}
 ```
 
 ---
@@ -230,7 +230,7 @@ async def test_setup_entry(
     await hass.async_block_till_done()
 
     assert mock_config_entry.state is ConfigEntryState.LOADED
-    assert DOMAIN in hass.data
+    assert mock_config_entry.runtime_data
 
 
 async def test_setup_entry_connection_error(
@@ -287,7 +287,6 @@ async def test_unload_entry(
     await hass.async_block_till_done()
 
     assert mock_config_entry.state is ConfigEntryState.NOT_LOADED
-    assert mock_config_entry.entry_id not in hass.data.get(DOMAIN, {})
 ```
 
 ---

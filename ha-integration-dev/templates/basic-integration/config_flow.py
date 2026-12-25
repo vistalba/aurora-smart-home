@@ -1,14 +1,19 @@
 """Config flow for My Integration."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .api import MyClient, MyConnectionError
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
@@ -29,21 +34,25 @@ class MyConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            # TODO: Validate input
-            # try:
-            #     await self._async_validate_input(user_input)
-            # except CannotConnect:
-            #     errors["base"] = "cannot_connect"
-            # except InvalidAuth:
-            #     errors["base"] = "invalid_auth"
-            # else:
-            return self.async_create_entry(
-                title=user_input[CONF_HOST],
-                data=user_input,
+            client = MyClient(
+                user_input[CONF_HOST], async_get_clientsession(self.hass)
             )
+            try:
+                status = await client.async_get_status()
+            except MyConnectionError:
+                errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Unexpected exception")
+                errors["base"] = "unknown"
+            else:
+                await self.async_set_unique_id(status.serial)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title=status.name, data=user_input)
 
         return self.async_show_form(
             step_id="user",
-            data_schema=STEP_USER_DATA_SCHEMA,
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA, user_input
+            ),
             errors=errors,
         )

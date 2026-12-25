@@ -3,10 +3,11 @@
   "name": "My Webhook Integration",
   "codeowners": ["@your_github_username"],
   "config_flow": true,
+  "dependencies": ["webhook"],
   "documentation": "https://github.com/your_username/my_webhook",
   "integration_type": "hub",
   "iot_class": "cloud_push",
+  "quality_scale": "custom",
   "requirements": [],
-  "version": "1.0.0",
-  "dependencies": ["webhook"]
+  "version": "1.0.0"
 }

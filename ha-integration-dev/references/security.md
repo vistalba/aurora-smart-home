@@ -51,26 +51,17 @@ url = f"https://{self.host}/api/data"
 ### SSL Certificate Validation
 
 ```python
-import ssl
-import certifi
-import aiohttp
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-# Production: Full certificate validation
-ssl_context = ssl.create_default_context(cafile=certifi.where())
-session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=ssl_context))
+# Production: full certificate validation, with the shared session
+session = async_get_clientsession(hass)
 
-# Local network devices (self-signed certs) - Document why!
-# Only use for local devices on trusted network
-async def create_local_session(verify_ssl: bool = True) -> aiohttp.ClientSession:
-    """Create session for local device communication."""
-    if verify_ssl:
-        return aiohttp.ClientSession()
-
-    # WARNING: Only for local trusted devices with self-signed certificates
-    return aiohttp.ClientSession(
-        connector=aiohttp.TCPConnector(ssl=False)
-    )
+# WARNING: only for local trusted devices with self-signed certificates.
+# Document why!
+session = async_get_clientsession(hass, verify_ssl=False)
 ```
+
+Never create an `aiohttp.ClientSession()` yourself (Quality Scale rule `inject-websession`).
 
 ### Using Home Assistant's Session
 
@@ -466,34 +457,21 @@ class MyCoordinator(DataUpdateCoordinator):
 
 ```python
 import aiohttp
-import ssl
-import certifi
-
 async def connect_websocket(
+    session: aiohttp.ClientSession,
     host: str,
     token: str,
-    verify_ssl: bool = True,
 ) -> aiohttp.ClientWebSocketResponse:
-    """Connect to WebSocket with security."""
+    """Connect to WebSocket with the session of Home Assistant.
+
+    The session from async_get_clientsession(hass) validates certificates.
+    """
     # Always use wss:// for cloud services
-    url = f"wss://{host}/api/websocket"
-
-    # SSL context for certificate validation
-    ssl_context = ssl.create_default_context(cafile=certifi.where()) if verify_ssl else False
-
-    session = aiohttp.ClientSession()
-    try:
-        ws = await session.ws_connect(
-            url,
-            ssl=ssl_context,
-            headers={"Authorization": f"Bearer {token}"},
-            heartbeat=30,  # Keep-alive ping every 30s
-            timeout=aiohttp.ClientTimeout(total=30),
-        )
-        return ws
-    except Exception:
-        await session.close()
-        raise
+    return await session.ws_connect(
+        f"wss://{host}/api/websocket",
+        headers={"Authorization": f"Bearer {token}"},
+        heartbeat=30,  # Keep-alive ping every 30s
+    )
 ```
 
 ### Message Validation
@@ -636,7 +614,7 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics with redacted sensitive data."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
@@ -732,10 +710,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     store = MyIntegrationStore(hass)
     await store.async_load()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
-        "store": store,
-        # ... other data
-    }
+    # MyData is a dataclass, used as ConfigEntry[MyData]
+    entry.runtime_data = MyData(store=store)
 ```
 
 ### Secure File Writing
@@ -853,7 +829,6 @@ Before adding a requirement to `manifest.json`:
 ```json
 {
   "requirements": [
-    "aiohttp>=3.8.0,<4.0",
     "my-api-client==2.1.0"
   ]
 }

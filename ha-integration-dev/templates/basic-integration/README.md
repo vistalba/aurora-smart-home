@@ -6,7 +6,7 @@ Minimal starter template for a Home Assistant custom integration with config flo
 
 - **Config Flow**: User-facing setup wizard
 - **Single Sensor**: Basic entity implementation
-- **API Key Authentication**: Simple credential validation
+- **Connection Test**: The config flow and the setup check that the device answers
 - **Clean Structure**: Follows HA conventions
 
 ## Files
@@ -14,6 +14,7 @@ Minimal starter template for a Home Assistant custom integration with config flo
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Integration setup and config entry handling |
+| `api.py` | Client for the device, replace it with your library |
 | `config_flow.py` | User setup wizard with validation |
 | `const.py` | Constants and domain definition |
 | `sensor.py` | Basic sensor entity |
@@ -32,38 +33,23 @@ DOMAIN = "your_integration_name"
 
 Update the folder name and all imports to match.
 
-### 2. Add API Client
+### 2. Add Your API Client
 
-In `__init__.py`:
+Replace the client in `api.py`, or use a library from PyPI and pin it in `manifest.json`. Keep the exceptions and pass in the session of Home Assistant:
+
 ```python
-from your_api_library import YourAPI
-
-async def async_setup_entry(hass, entry):
-    api = YourAPI(entry.data[CONF_API_KEY])
-    # Store for use by entities
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = api
+client = MyClient(entry.data[CONF_HOST], async_get_clientsession(hass))
 ```
+
+`__init__.py` stores the client in `entry.runtime_data`, where the platforms read it.
 
 ### 3. Customize Config Flow Validation
 
-In `config_flow.py`:
-```python
-async def _validate_input(self, data):
-    api = YourAPI(data[CONF_API_KEY])
-    try:
-        await api.authenticate()
-    except AuthError:
-        raise InvalidAuth
-```
+`config_flow.py` calls the client before it creates the entry. Use the serial number of the device as unique ID, never the host.
 
 ### 4. Add Your Sensor Logic
 
-In `sensor.py`:
-```python
-@property
-def native_value(self):
-    return self.api.get_value()
-```
+In `sensor.py`, read your value in `async_update`, and adjust `SCAN_INTERVAL` to how often the data changes. The interval is not a user option.
 
 ## When to Use This Template
 
@@ -76,8 +62,12 @@ def native_value(self):
 Once working, consider:
 - Adding `DataUpdateCoordinator` (see polling-integration template)
 - Adding more entity types
-- Adding options flow
+- Adding `async_step_reauth` when the device uses credentials (see polling-integration template)
 - Adding diagnostics
+
+## Quality Scale
+
+See `references/quality-scale.md` for the rules. Tests, documentation, brand images and `codeowners` are yours to add. The manifest uses `"quality_scale": "custom"`, as for every custom integration.
 
 ## Resources
 

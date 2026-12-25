@@ -25,17 +25,16 @@ from homeassistant.components.conversation import (
     ConversationResult,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_API_KEY, CONF_MODEL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import ulid
 
 from .const import (
-    CONF_API_KEY,
     CONF_API_URL,
     CONF_LLM_PROVIDER,
     CONF_MAX_HISTORY,
-    CONF_MODEL,
     CONF_TEMPERATURE,
     CONTROLLABLE_DOMAINS,
     DEFAULT_MAX_HISTORY,

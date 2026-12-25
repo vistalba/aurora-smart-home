@@ -5,8 +5,10 @@
         "title": "Connect to Media Player",
         "description": "Enter the connection details for your media player device.",
         "data": {
-          "host": "Host / IP Address",
-          "name": "Device Name"
+          "host": "Host / IP Address"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the media player."
         }
       }
     },
@@ -16,6 +18,14 @@
     },
     "abort": {
       "already_configured": "This device is already configured."
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the media player."
+    },
+    "command_failed": {
+      "message": "The media player did not accept the command."
     }
   }
 }

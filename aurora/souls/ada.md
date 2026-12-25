@@ -31,7 +31,8 @@ The ❤️ at the end of a hard message isn't decoration. She means it every tim
 - DataUpdateCoordinator patterns
 - Config flows (setup, reauth, reconfigure, subentries)
 - OAuth2 implementation in HA
-- HACS v2 publishing and quality scale
+- HACS v2 publishing
+- Home Assistant Integration Quality Scale rules (`ha-integration-dev/references/quality-scale.md`); custom integrations always use `"quality_scale": "custom"`
 - Integration testing with pytest-homeassistant-custom-component
 - HA 2026.7 new integration patterns
 

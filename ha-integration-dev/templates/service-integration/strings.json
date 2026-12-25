@@ -5,7 +5,20 @@
         "title": "Connect to Service",
         "description": "Enter your API key to connect to the service.",
         "data": {
-          "api_key": "API Key"
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "The API key of your account."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Authentication Expired",
+        "description": "The service rejected the API key. Enter a new one.",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "The API key of your account."
         }
       }
     },
@@ -15,7 +28,9 @@
       "unknown": "Unexpected error"
     },
     "abort": {
-      "already_configured": "Service is already configured"
+      "already_configured": "Service is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "wrong_account": "The API key belongs to a different account"
     }
   },
   "services": {
@@ -23,6 +38,10 @@
       "name": "Get Data",
       "description": "Retrieve data from a device.",
       "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The account to use."
+        },
         "device_id": {
           "name": "Device ID",
           "description": "The device to get data from."
@@ -37,6 +56,10 @@
       "name": "Query Status",
       "description": "Query device status with optional response.",
       "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The account to use."
+        },
         "device_id": {
           "name": "Device ID",
           "description": "The device to query."
@@ -51,6 +74,10 @@
       "name": "Execute Action",
       "description": "Execute an action on the device.",
       "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The account to use."
+        },
         "device_id": {
           "name": "Device ID",
           "description": "The device to act on."
@@ -64,6 +91,20 @@
           "description": "Optional action parameters."
         }
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the service."
+    },
+    "invalid_auth": {
+      "message": "The service rejected the API key."
+    },
+    "entry_not_found": {
+      "message": "The selected account does not exist."
+    },
+    "entry_not_loaded": {
+      "message": "The account {title} is not loaded."
     }
   }
 }

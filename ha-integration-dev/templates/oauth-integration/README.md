@@ -13,11 +13,16 @@ Template for integrations that authenticate with cloud services using OAuth2.
 
 | File | Purpose |
 |------|---------|
-| `__init__.py` | Integration setup, token management |
-| `config_flow.py` | OAuth2 flow handler |
+| `__init__.py` | Integration setup, checks the token |
+| `api.py` | API client, refreshes the token before every request |
+| `coordinator.py` | Polls the API |
+| `sensor.py` | Example sensor |
+| `config_flow.py` | OAuth2 flow handler with reauthentication |
 | `application_credentials.py` | OAuth2 provider configuration |
-| `const.py` | OAuth URLs and scopes |
+| `const.py` | API and OAuth URLs, polling interval |
 | `manifest.json` | Integration metadata |
+| `strings.json` | UI texts, entity names and error messages |
+| `translations/en.json` | English texts Home Assistant loads at runtime, same content as `strings.json` |
 
 ## Customization Steps
 
@@ -25,56 +30,24 @@ Template for integrations that authenticate with cloud services using OAuth2.
 
 In `const.py`:
 ```python
-OAUTH2_AUTHORIZE = "https://api.example.com/oauth/authorize"
-OAUTH2_TOKEN = "https://api.example.com/oauth/token"
-SCOPES = ["read", "write"]
+API_URL: Final = "https://api.example.com"
+OAUTH2_AUTHORIZE: Final = "https://auth.example.com/oauth/authorize"
+OAUTH2_TOKEN: Final = "https://auth.example.com/oauth/token"
 ```
+
+Set the scopes in `extra_authorize_data` in `config_flow.py`.
 
 ### 2. Set Up Application Credentials
 
-In `application_credentials.py`:
-```python
-class OAuth2Impl(AbstractOAuth2Implementation):
-    @property
-    def name(self) -> str:
-        return "Example Service"
+`application_credentials.py` returns the two URLs as `AuthorizationServer`. Users enter their own client ID and secret in Home Assistant, so never ship them in the code. Update the links in `async_get_description_placeholders`.
 
-    @property
-    def domain(self) -> str:
-        return DOMAIN
+### 3. Adapt the API Client
 
-    async def async_resolve_external_data(self, external_data):
-        return external_data
-```
+In `api.py`, change `async_get_user` and `async_get_status` to your endpoints. The user response must contain a stable account ID, which becomes the unique ID of the entry. The client uses the shared session of Home Assistant.
 
-### 3. Handle Token in API Calls
+### 4. Token Refresh
 
-In your API client:
-```python
-class ExampleAPI:
-    def __init__(self, token):
-        self._token = token
-
-    async def get_data(self):
-        headers = {"Authorization": f"Bearer {self._token}"}
-        async with aiohttp.ClientSession() as session:
-            async with session.get(API_URL, headers=headers) as resp:
-                return await resp.json()
-```
-
-### 4. Add Token Refresh
-
-In `__init__.py`:
-```python
-async def async_setup_entry(hass, entry):
-    implementation = await async_get_config_entry_implementation(
-        hass, entry
-    )
-    oauth_session = OAuth2Session(hass, entry, implementation)
-
-    # Token is automatically refreshed
-    token = await oauth_session.async_ensure_token_valid()
-```
+`OAuth2Session` refreshes the token by itself. When the provider rejects the refresh, the template raises `ConfigEntryAuthFailed`, and Home Assistant asks the user to sign in again.
 
 ## OAuth2 Patterns
 
@@ -89,22 +62,11 @@ Most common pattern for web services:
 
 ### PKCE (Proof Key for Code Exchange)
 
-For mobile/native apps without client_secret:
-```python
-# Add to config_flow.py
-code_verifier = secrets.token_urlsafe(32)
-code_challenge = base64.urlsafe_b64encode(
-    hashlib.sha256(code_verifier.encode()).digest()
-).decode().rstrip("=")
-```
+Do not build the code challenge yourself. Return a `LocalOAuth2ImplementationWithPkce` from `async_get_auth_implementation` in `application_credentials.py`, in place of `async_get_authorization_server`.
 
 ### Reauth Flow
 
-When tokens are revoked:
-```python
-async def async_step_reauth(self, entry_data):
-    return await self.async_step_reauth_confirm()
-```
+`async_step_reauth` in `config_flow.py` runs when tokens are revoked. It checks that the user signs in with the same account.
 
 ## Registering with Provider
 
@@ -119,6 +81,10 @@ Most OAuth providers require app registration:
 - Cloud services requiring user authorization
 - Google, Microsoft, Spotify-style APIs
 - Any service with "Login with X" buttons
+
+## Quality Scale
+
+See `references/quality-scale.md` for the rules. Tests, documentation, brand images and `codeowners` are yours to add. The manifest uses `"quality_scale": "custom"`, as for every custom integration.
 
 ## Resources
 

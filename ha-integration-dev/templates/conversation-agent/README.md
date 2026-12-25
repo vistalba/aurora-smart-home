@@ -14,8 +14,9 @@ A Home Assistant conversation agent powered by LLMs (Ollama, OpenAI, Anthropic).
 
 | File | Purpose |
 |------|---------|
-| `__init__.py` | Integration setup, agent registration |
-| `config_flow.py` | Provider selection and configuration |
+| `__init__.py` | Integration setup, checks the provider |
+| `api.py` | Connection test for all providers |
+| `config_flow.py` | Provider selection, configuration and reauthentication |
 | `conversation_agent.py` | Main LLM logic and HA integration |
 | `conversation.py` | ConversationEntity for Assist |
 | `const.py` | Configuration constants |

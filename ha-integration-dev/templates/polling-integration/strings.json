@@ -1,9 +1,46 @@
 {
-  "entity": {
-    "sensor": {
-      "temperature": {
-        "name": "Temperature"
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Service",
+        "description": "Enter the connection details.",
+        "data": {
+          "host": "Host",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "host": "Hostname of the service.",
+          "api_key": "The API key of your account."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Authentication Expired",
+        "description": "The service rejected the API key. Enter a new one.",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "The API key of your account."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "unknown": "Unexpected error",
+      "invalid_auth": "Invalid authentication"
+    },
+    "abort": {
+      "already_configured": "Account is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "wrong_account": "The API key belongs to a different account"
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the service."
+    },
+    "invalid_auth": {
+      "message": "The service rejected the credentials."
     }
   }
 }

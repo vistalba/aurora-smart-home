@@ -112,13 +112,16 @@ from .coordinator import MyCoordinator
 from .descriptions import SENSOR_DESCRIPTIONS, MySensorEntityDescription
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors from config entry."""
-    coordinator: MyCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     entities = [
         MySensor(coordinator, entry, description)
@@ -373,13 +376,16 @@ SELECT_DESCRIPTIONS: tuple[MySelectEntityDescription, ...] = (
 ### Conditional Entity Creation
 
 ```python
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors with conditional creation."""
-    coordinator: MyCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     entities: list[MySensor] = []
     for description in SENSOR_DESCRIPTIONS:
@@ -446,13 +452,16 @@ def get_sensor_descriptions(
 ### Multi-Device with Descriptions
 
 ```python
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors for multiple devices."""
-    coordinator: MyCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     entities: list[MySensor] = []
 

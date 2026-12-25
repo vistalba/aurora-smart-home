@@ -1,23 +1,19 @@
-"""My Integration with push updates.
-"""
+"""My Integration with push updates."""
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
-from .coordinator import PushCoordinator
+from .coordinator import MyConfigEntry, PushCoordinator
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
-
-type MyConfigEntry = ConfigEntry[PushCoordinator]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up My Integration from a config entry."""
     coordinator = PushCoordinator(hass, entry)
-    await coordinator.async_setup()
+    # Raises ConfigEntryNotReady when the device cannot be reached
+    await coordinator.async_connect()
 
     entry.runtime_data = coordinator
 
@@ -27,5 +23,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Unload a config entry."""
-    await entry.runtime_data.async_shutdown()
+    # The coordinator registered its own cleanup with entry.async_on_unload
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

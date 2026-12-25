@@ -6,6 +6,9 @@
         "description": "Create a webhook endpoint to receive data from external services.",
         "data": {
           "name": "Name"
+        },
+        "data_description": {
+          "name": "Name of the webhook and its device."
         }
       }
     },

@@ -48,7 +48,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hub.async_connect()
 
     # Store hub reference
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = hub
+    entry.runtime_data = hub
 
     # Discover devices and create subentries
     devices = await hub.async_discover_devices()
@@ -141,7 +141,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow, domain=DOMAIN):
             )
 
         # Get hub and available devices
-        hub = self.hass.data[DOMAIN][self.source_entry.entry_id]
+        hub = self._get_entry().runtime_data
         devices = await hub.async_get_unconfigured_devices()
 
         if not devices:
@@ -195,13 +195,16 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors from hub and subentries."""
-    hub = hass.data[DOMAIN][entry.entry_id]
+    hub = entry.runtime_data
     entities = []
 
     # Create entities for each subentry (device)
@@ -427,7 +430,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hub = ZigbeeHub(entry.data["port"])
     await hub.async_start()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = hub
+    entry.runtime_data = hub
 
     # Listen for new devices
     async def device_discovered(device):
@@ -458,8 +461,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload hub."""
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hub = hass.data[DOMAIN].pop(entry.entry_id)
-        await hub.async_stop()
+        await entry.runtime_data.async_stop()
     return unload_ok
 ```
 

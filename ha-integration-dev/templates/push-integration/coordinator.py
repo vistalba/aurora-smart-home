@@ -2,75 +2,86 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-
-import aiohttp
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN
+from .api import MyConnectionError, MyPushClient
+from .const import DOMAIN, RECONNECT_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
+type MyConfigEntry = ConfigEntry[PushCoordinator]
 
-class PushCoordinator(DataUpdateCoordinator[dict]):
+
+class PushCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """WebSocket coordinator for push updates."""
 
-    config_entry: ConfigEntry
+    config_entry: MyConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: MyConfigEntry) -> None:
         """Initialize coordinator."""
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=DOMAIN,
             update_interval=None,  # Push-based, no polling
         )
+        self.data = {}
+        self.client = MyPushClient(
+            entry.data[CONF_HOST], async_get_clientsession(hass)
+        )
 
-        self._session = async_get_clientsession(hass)
-        self._host = entry.data[CONF_HOST]
-        self._ws: aiohttp.ClientWebSocketResponse | None = None
-        self._listen_task: asyncio.Task | None = None
-
-    async def async_setup(self) -> None:
-        """Set up WebSocket connection."""
-        url = f"ws://{self._host}/ws"
-        self._ws = await self._session.ws_connect(url)
-        self._listen_task = asyncio.create_task(self._listen())
-
-    async def _listen(self) -> None:
-        """Listen for WebSocket messages."""
+    async def async_connect(self) -> None:
+        """Connect to the device and listen in the background."""
         try:
-            async for msg in self._ws:
-                if msg.type == aiohttp.WSMsgType.TEXT:
-                    try:
-                        data = json.loads(msg.data)
-                        self.async_set_updated_data(data)
-                    except json.JSONDecodeError:
-                        _LOGGER.warning("Invalid JSON received")
-                elif msg.type == aiohttp.WSMsgType.ERROR:
-                    _LOGGER.error("WebSocket error: %s", self._ws.exception())
-                    break
-                elif msg.type == aiohttp.WSMsgType.CLOSED:
-                    break
-        except asyncio.CancelledError:
-            pass
-        except Exception as err:
-            _LOGGER.error("WebSocket error: %s", err)
+            await self.client.async_connect()
+        except MyConnectionError as err:
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+            ) from err
 
-    async def async_shutdown(self) -> None:
-        """Shut down coordinator."""
-        if self._listen_task:
-            self._listen_task.cancel()
+        # Home Assistant cancels the task when the entry unloads
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_listen(), f"{DOMAIN} listener"
+        )
+
+    async def _async_listen(self) -> None:
+        """Receive updates and reconnect when the connection is lost."""
+        try:
+            while True:
+                try:
+                    async for message in self.client.async_messages():
+                        self.async_set_updated_data({**self.data, **message})
+                except MyConnectionError as err:
+                    self._mark_unavailable(err)
+                await self._async_reconnect()
+        finally:
+            await self.client.async_disconnect()
+
+    def _mark_unavailable(self, err: Exception) -> None:
+        """Mark the entities unavailable, and log it once."""
+        if self.last_update_success:
+            _LOGGER.info("Connection to the device lost: %s", err)
+            self.last_update_success = False
+            self.async_update_listeners()
+
+    async def _async_reconnect(self) -> None:
+        """Try to connect until it works."""
+        while True:
+            await asyncio.sleep(RECONNECT_INTERVAL)
             try:
-                await self._listen_task
-            except asyncio.CancelledError:
-                pass
-
-        if self._ws:
-            await self._ws.close()
+                await self.client.async_connect()
+            except MyConnectionError:
+                continue
+            _LOGGER.info("Connection to the device restored")
+            self.async_set_updated_data(self.data)
+            return

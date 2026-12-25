@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "pick_implementation": {
+        "title": "Pick Authentication Method"
+      },
+      "reauth_confirm": {
+        "title": "Authentication Expired",
+        "description": "Sign in again to continue."
+      }
+    },
+    "abort": {
+      "already_configured": "Account is already configured",
+      "already_in_progress": "Configuration flow is already in progress",
+      "authorize_url_timeout": "Timeout generating the authorize URL",
+      "cannot_connect": "Failed to connect",
+      "missing_configuration": "The component is not configured. Please follow the documentation.",
+      "missing_credentials": "The integration requires application credentials.",
+      "no_url_available": "No URL available",
+      "oauth_error": "Received invalid token data",
+      "oauth_failed": "Error while obtaining access token",
+      "oauth_timeout": "Timeout resolving OAuth token",
+      "oauth_unauthorized": "OAuth authorization error while obtaining access token",
+      "reauth_successful": "Re-authentication was successful",
+      "user_rejected_authorize": "Account linking rejected",
+      "wrong_account": "The signed in account does not match the configured account"
+    },
+    "create_entry": {
+      "default": "Successfully authenticated"
+    }
+  },
+  "application_credentials": {
+    "description": "Create an OAuth client in the [developer console]({oauth_consent_url}). See the [setup guide]({more_info_url})."
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the service."
+    },
+    "invalid_auth": {
+      "message": "The service rejected the credentials."
+    }
+  }
+}

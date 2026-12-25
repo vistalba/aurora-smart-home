@@ -11,16 +11,17 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfTemperature
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTemperature
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .api import HubDevice
-from .coordinator import MyHubCoordinator
-from .const import DOMAIN
+from .coordinator import MyHubConfigEntry, MyHubCoordinator
 from .entity import MyHubEntity
+
+# The coordinator fetches the data, so updates need no limit
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -31,10 +32,11 @@ class MyHubSensorEntityDescription(SensorEntityDescription):
     exists_fn: Callable[[HubDevice], bool] = lambda _: True
 
 
+# These are named after their device class, which Home Assistant translates.
+# Set translation_key when no device class fits.
 SENSOR_DESCRIPTIONS: tuple[MyHubSensorEntityDescription, ...] = (
     MyHubSensorEntityDescription(
         key="temperature",
-        translation_key="temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -43,7 +45,6 @@ SENSOR_DESCRIPTIONS: tuple[MyHubSensorEntityDescription, ...] = (
     ),
     MyHubSensorEntityDescription(
         key="humidity",
-        translation_key="humidity",
         device_class=SensorDeviceClass.HUMIDITY,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
@@ -52,7 +53,7 @@ SENSOR_DESCRIPTIONS: tuple[MyHubSensorEntityDescription, ...] = (
     ),
     MyHubSensorEntityDescription(
         key="battery",
-        translation_key="battery",
+        entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
@@ -64,21 +65,23 @@ SENSOR_DESCRIPTIONS: tuple[MyHubSensorEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: MyHubConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up sensor platform."""
-    coordinator: MyHubCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
-    entities: list[MyHubSensor] = []
-    for device_id, device in coordinator.data.items():
-        for description in SENSOR_DESCRIPTIONS:
-            if description.exists_fn(device):
-                entities.append(
-                    MyHubSensor(coordinator, device_id, description)
-                )
+    @callback
+    def async_add_devices(device_ids: set[str]) -> None:
+        """Add the entities of devices that are new."""
+        async_add_entities(
+            MyHubSensor(coordinator, device_id, description)
+            for device_id in device_ids
+            for description in SENSOR_DESCRIPTIONS
+            if description.exists_fn(coordinator.data[device_id])
+        )
 
-    async_add_entities(entities)
+    coordinator.async_add_device_listener(async_add_devices)
 
 
 class MyHubSensor(MyHubEntity, SensorEntity):

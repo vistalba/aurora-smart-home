@@ -6,6 +6,9 @@
         "description": "Choose which LLM provider to use for the conversation agent.",
         "data": {
           "llm_provider": "Provider"
+        },
+        "data_description": {
+          "llm_provider": "The service that answers the conversations."
         }
       },
       "ollama": {
@@ -43,14 +46,26 @@
           "api_key": "Your Anthropic API key (starts with sk-ant-)",
           "model": "Model to use (e.g., claude-3-haiku-20240307, claude-3-5-sonnet-20241022)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Authentication Expired",
+        "description": "The provider rejected the API key. Enter a new one.",
+        "data": {
+          "api_key": "API Key"
+        },
+        "data_description": {
+          "api_key": "Your new API key."
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the LLM server",
-      "invalid_auth": "Invalid API key"
+      "invalid_auth": "Invalid API key",
+      "unknown": "Unexpected error"
     },
     "abort": {
-      "already_configured": "Already configured"
+      "already_configured": "Already configured",
+      "reauth_successful": "Re-authentication was successful"
     }
   },
   "options": {
@@ -66,6 +81,14 @@
           "max_history": "Number of previous messages to include in context"
         }
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the LLM provider."
+    },
+    "invalid_auth": {
+      "message": "The LLM provider rejected the API key."
     }
   }
 }
