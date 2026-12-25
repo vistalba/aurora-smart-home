@@ -501,6 +501,6 @@ sensor:
 If these solutions don't work:
 
 1. **Check skill references** - Each skill has detailed troubleshooting docs
-2. **Search GitHub Issues** - [aurora-smart-home issues](https://github.com/tonylofgren/aurora-smart-home/issues)
+2. **Search GitHub Issues** - [aurora-smart-home issues](https://github.com/vistalba/aurora-smart-home/issues)
 3. **Home Assistant Forums** - [community.home-assistant.io](https://community.home-assistant.io)
 4. **ESPHome Discord** - [discord.gg/esphome](https://discord.gg/esphome)

@@ -13,7 +13,7 @@
 
 ```bash
 # Add the marketplace repository
-/plugin marketplace add tonylofgren/aurora-smart-home
+/plugin marketplace add vistalba/aurora-smart-home
 
 # Install aurora (since v1.3, all skills ship as one plugin — choose one scope)
 /plugin install aurora@aurora-smart-home                    # Global (default)
@@ -156,4 +156,4 @@ Common issues:
 - **Usage examples:** See [USAGE-GUIDE.md](USAGE-GUIDE.md)
 - **129 prompts:** See [PROMPT-IDEAS.md](PROMPT-IDEAS.md)
 - **Cheatsheet:** See [CHEATSHEET.md](CHEATSHEET.md)
-- **Issues:** [GitHub Issues](https://github.com/tonylofgren/aurora-smart-home/issues)
+- **Issues:** [GitHub Issues](https://github.com/vistalba/aurora-smart-home/issues)

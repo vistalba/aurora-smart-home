@@ -116,7 +116,7 @@ See [INSTALLATION.md](INSTALLATION.md) for detailed setup instructions.
 
 ```bash
 # In Claude Code, add the marketplace repository
-/plugin marketplace add tonylofgren/aurora-smart-home
+/plugin marketplace add vistalba/aurora-smart-home
 
 # Then install aurora (since v1.3, Home Assistant ships as part of the single aurora plugin)
 /plugin install aurora@aurora-smart-home

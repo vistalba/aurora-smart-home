@@ -85,7 +85,7 @@ Aurora Smart Home gives Claude deep expertise in four areas of home automation:
 Run these commands in Claude Code (one at a time):
 
 ```bash
-/plugin marketplace add tonylofgren/aurora-smart-home
+/plugin marketplace add vistalba/aurora-smart-home
 /plugin install aurora@aurora-smart-home
 ```
 

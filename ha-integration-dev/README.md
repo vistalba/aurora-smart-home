@@ -14,7 +14,7 @@ Complete reference for developing **Home Assistant custom integrations in Python
 
 1. **Add the marketplace**
    ```
-   /plugin marketplace add tonylofgren/aurora-smart-home
+   /plugin marketplace add vistalba/aurora-smart-home
    ```
 
 2. **Install aurora** (since v1.3, this skill ships as part of the single aurora plugin)
