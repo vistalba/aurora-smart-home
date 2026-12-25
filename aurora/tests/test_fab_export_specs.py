@@ -119,9 +119,6 @@ class TestEnclosureTemplate:
                       "cable_d", "vent_rows", "lid_tolerance"):
             assert re.search(rf"^{param}\s*=", text, re.M), f"enclosure.scad missing parameter: {param}"
 
-    def test_template_carries_attribution(self):
-        assert "aurora@aurora-smart-home" in SCAD_PATH.read_text(encoding="utf-8")
-
 
 class TestSchematicValidator:
     @pytest.fixture(scope="class")

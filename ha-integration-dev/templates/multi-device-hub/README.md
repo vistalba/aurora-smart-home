@@ -148,7 +148,3 @@ for device in devices:
 - [Device Registry](https://developers.home-assistant.io/docs/device_registry_index)
 - [Entity Descriptions](https://developers.home-assistant.io/docs/core/entity/#entity-descriptions)
 - [Diagnostics](https://developers.home-assistant.io/docs/core/entity/diagnostics)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

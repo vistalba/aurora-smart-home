@@ -82,7 +82,3 @@ Once working, consider:
 
 - [Home Assistant Developer Docs](https://developers.home-assistant.io/)
 - [Config Flow Documentation](https://developers.home-assistant.io/docs/config_entries_config_flow_handler)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

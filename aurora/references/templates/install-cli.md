@@ -1,7 +1,5 @@
 # INSTALL.md template — Local ESPHome CLI
 
-> ⚠️ **TRANSLATE-FIRST.** This template is English. Translate every heading, prose paragraph, prerequisite, step description, and verification text into the user's detected language before writing the result to `<project>/esphome/INSTALL.md`. Quoted commands, file paths, `!secret` keys, and identifiers stay English. Shipping this verbatim to a non-English user is a Language Rule violation per `aurora/SKILL.md`.
-
 Template for `INSTALL.md` when the user picked **Local ESPHome CLI** as
 the deployment method. Aurora/Volt fills in the placeholders.
 
@@ -10,7 +8,6 @@ Placeholders:
 - `{device_name}` — the ESPHome `name:` value
 - `{yaml_filename}` — the YAML filename
 - `{board_model}` — specific board
-- `{user_language}` — write all human text in the user's detected language
 
 ---
 

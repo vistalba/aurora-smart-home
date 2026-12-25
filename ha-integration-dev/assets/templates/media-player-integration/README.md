@@ -181,7 +181,3 @@ _attr_supported_features |= (
 - [Media Player Entity](https://developers.home-assistant.io/docs/core/entity/media-player)
 - [Media Browser](https://developers.home-assistant.io/docs/core/entity/media-player#media-browser)
 - [MediaClass](https://developers.home-assistant.io/docs/core/entity/media-player#mediaclass)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

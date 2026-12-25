@@ -124,7 +124,3 @@ Most OAuth providers require app registration:
 
 - [Home Assistant OAuth2 Documentation](https://developers.home-assistant.io/docs/config_entries_config_flow_handler#oauth2)
 - [Application Credentials](https://developers.home-assistant.io/docs/config_entries_config_flow_handler#application-credentials)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

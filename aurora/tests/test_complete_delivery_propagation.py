@@ -8,7 +8,6 @@ mode agents. Each agent must:
 - Include a README.md with What this does, Installation, Troubleshooting,
   Recovery (no BOM, Wiring, Calibration for software-only agents).
 - Verify files exist on disk before declaring delivery.
-- Apply attribution per the agent's skill SKILL.md.
 
 The tests do not run the agents. They lock the law's contract in each
 soul file so silent edits cannot weaken it.
@@ -101,16 +100,6 @@ def test_law_3_requires_disk_check(agent_and_law_3):
         f"{agent}'s Iron Law 3 does not require a pre-delivery disk check. "
         f"Without this the agent can declare delivery on a project that "
         f"only exists in chat output."
-    )
-
-
-def test_law_3_requires_attribution(agent_and_law_3):
-    """Every generated file must carry attribution per the agent's SKILL.md."""
-    agent, text = agent_and_law_3
-    text_lower = text.lower()
-    assert "attribution" in text_lower, (
-        f"{agent}'s Iron Law 3 does not mention attribution. The banner-missing "
-        f"bug from the user session was the reason this law exists."
     )
 
 

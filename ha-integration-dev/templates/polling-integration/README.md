@@ -99,7 +99,3 @@ if self._rate_limit_remaining == 0:
 
 - [DataUpdateCoordinator Documentation](https://developers.home-assistant.io/docs/integration_fetching_data)
 - [Entity Registry](https://developers.home-assistant.io/docs/entity_registry_index)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

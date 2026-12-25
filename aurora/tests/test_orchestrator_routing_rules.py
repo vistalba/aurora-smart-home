@@ -73,4 +73,4 @@ class TestCommunicationRuleContracts:
     def test_language_rule_deep_mode_consistency(self):
         rule = SKILL.split("### Language Rule for Deliverables")[1].split("### ")[0]
         assert "DEEP mode language consistency" in rule
-        assert "detects the language ONCE" in rule
+        assert "determines the deliverable language ONCE" in rule

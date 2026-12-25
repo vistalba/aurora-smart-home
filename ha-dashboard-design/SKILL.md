@@ -34,6 +34,10 @@ Reuse supplied preferences; ask only for missing details that change the design.
 Working starter: [Editorial dashboard](assets/custom-editorial/README.md), with separate
 theme and dashboard files, responsive layouts and replaceable entity placeholders.
 
+## Output Language
+
+Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
 ## Optional building blocks (install only those used)
 
 - **card-mod** - CSS styling for supported cards, with shadow-DOM limits

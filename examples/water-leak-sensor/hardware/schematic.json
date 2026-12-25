@@ -4,8 +4,7 @@
     "name": "water-leak-sensor",
     "board": "seeed_xiao_esp32c3",
     "revision": "A",
-    "generated": "2026-06-12",
-    "generated_with": "aurora@aurora-smart-home (esphome skill)"
+    "generated": "2026-06-12"
   },
   "components": [
     {"refdes": "U1", "value": "Seeed Studio XIAO ESP32-C3", "description": "MCU module with USB-C, LiPo charger, JST-PH battery pads", "package": "module", "lcsc": "TBD", "bom_row": 1},

@@ -8,10 +8,8 @@ These were added in v1.7.12 in response to two user reports:
 1. Multi-agent projects produced ambiguous README ownership; the rule
    was not explicit about whether the first or last specialist owns
    the root README.
-2. INSTALL.md was generated in English even when the conversation was
-   in another language, because the install templates in
-   `aurora/references/templates/install-*.md` were not flagged for
-   translation at runtime.
+2. The language of generated docs was ambiguous. They are English unless
+   the user explicitly asks for another language.
 """
 from pathlib import Path
 
@@ -92,19 +90,10 @@ def test_skill_has_user_override_clause():
     )
 
 
-def test_skill_language_rule_explicit_per_file_enforcement():
-    content = SKILL.read_text(encoding="utf-8")
-    assert "Explicit per-file enforcement" in content or "Big Five" in content, (
-        "Language Rule must include explicit per-file enforcement for "
-        "INSTALL.md, TROUBLESHOOTING.md, BOM.md, WIRING.md, and README.md. "
-        "The runtime kept defaulting them to English; the rule needs a "
-        "named, testable enforcement clause."
-    )
-    for filename in ["INSTALL.md", "TROUBLESHOOTING.md", "BOM.md", "WIRING.md"]:
-        assert filename in content, (
-            f"Language Rule must explicitly name '{filename}' as a "
-            f"human-readable doc that follows the user's language."
-        )
+def test_skill_language_rule_names_every_human_doc():
+    rule = SKILL.read_text(encoding="utf-8").split("### Language Rule for Deliverables")[1].split("### ")[0]
+    for filename in ["README.md", "INSTALL.md", "TROUBLESHOOTING.md", "BOM.md", "WIRING.md"]:
+        assert filename in rule, f"Language Rule must name '{filename}' as an English doc."
 
 
 def test_sage_soul_has_format_selection_rule():
@@ -144,28 +133,12 @@ def test_iris_soul_has_file_header_comment():
     )
 
 
-def test_volt_soul_iron_law_8_mentions_language_for_install_md():
-    content = (SOULS / "volt.md").read_text(encoding="utf-8")
-    assert "Language Rule" in content, (
-        "Volt Iron Law 8 must reference the Language Rule explicitly so "
-        "INSTALL.md / TROUBLESHOOTING.md / BOM.md / WIRING.md / README.md "
-        "are translated when the user writes in a non-English language."
-    )
-    text_lower = content.lower()
-    assert "translated" in text_lower or "translation" in text_lower, (
-        "Volt Iron Law 8 must explicitly call out translation (this was "
-        "the v1.7.12 runtime bug: install templates stayed English even "
-        "for Swedish users)."
-    )
-
-
-def test_esphome_skill_delivery_contract_mentions_language():
-    content = ESPHOME_SKILL.read_text(encoding="utf-8")
-    assert "Language Rule" in content, (
-        "esphome/SKILL.md Delivery Contract must reference the Language "
-        "Rule so the specialist translates install templates instead of "
-        "shipping English INSTALL.md to non-English users."
-    )
+def test_specialist_docs_require_english():
+    for path in (SOULS / "volt.md", ESPHOME_SKILL, MANUAL_FORMAT):
+        content = path.read_text(encoding="utf-8")
+        assert "Language Rule" in content, f"{path.name} must reference the Language Rule."
+        assert "in English" in content, f"{path.name} must require English docs."
+        assert "user's detected language" not in content, f"{path.name} still follows the chat language."
 
 
 def test_manual_format_describes_hierarchy():
@@ -233,29 +206,9 @@ def test_manual_format_iris_install_has_option_a_b():
     )
 
 
-def test_install_templates_have_translate_first_banner():
-    """Every install-*.md template in aurora/references/templates/ must
-    open with a TRANSLATE-FIRST banner. The banner is the in-context
-    reminder that catches the specialist precisely when she opens the
-    template to write INSTALL.md. Without it the runtime drops back to
-    copying English verbatim, which is the v1.7.12 bug this rule fixed.
-    Three layers of enforcement defeat the regression: (1) SKILL.md
-    Language Rule, (2) Volt Iron Law 8 explicit reference, (3) banner in
-    the template itself so the specialist cannot read the template
-    without seeing the rule."""
-    templates_dir = REPO / "aurora" / "references" / "templates"
-    install_templates = sorted(templates_dir.glob("install-*.md"))
-    assert install_templates, (
-        "No install-*.md templates found in aurora/references/templates/."
-    )
-    missing = []
-    for template in install_templates:
-        head = template.read_text(encoding="utf-8")[:1500]
-        if "TRANSLATE-FIRST" not in head:
-            missing.append(template.name)
-    assert not missing, (
-        f"install-*.md templates missing TRANSLATE-FIRST banner in the "
-        f"top 1500 chars: {missing}. Every template must open with the "
-        f"banner so the specialist sees the translation instruction "
-        f"before copying any prose into <project>/esphome/INSTALL.md."
-    )
+def test_install_templates_do_not_request_translation():
+    templates = sorted((REPO / "aurora" / "references" / "templates").glob("install-*.md"))
+    assert templates
+    for template in templates:
+        content = template.read_text(encoding="utf-8")
+        assert "TRANSLATE-FIRST" not in content and "user_language" not in content, template.name

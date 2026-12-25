@@ -3,7 +3,7 @@
   "baseline_iteration": "iteration-2",
   "evals": {
     "eval-1-vague-board-triggers-question": {"with_skill_min": 3, "total": 3},
-    "eval-2-swedish-prompt-swedish-deliverables": {"with_skill_min": 4, "total": 4},
+    "eval-2-german-prompt-english-deliverables": {"with_skill_min": 3, "total": 3},
     "eval-3-complete-context-no-extra-questions": {"with_skill_min": 4, "total": 4},
     "eval-4-routing-sage-automation": {"with_skill_min": 2, "total": 2},
     "eval-5-routing-iris-dashboard": {"with_skill_min": 1, "total": 1},
