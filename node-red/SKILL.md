@@ -24,6 +24,10 @@ USE CURRENT NODE NAMES - NEVER OUTDATED ONES
 
 The node-red-contrib-home-assistant-websocket package has renamed several nodes. Using old names produces broken flows that silently fail.
 
+## Output Language
+
+Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
 ## Delivery Contract (read first, applies to every output)
 
 **Every flow ships as files in a project folder on disk. Chat output is not delivery.** A flow JSON pasted in chat is not a delivered flow. Create `<project-slug>/` (or write into the existing project folder in a multi-agent build), write the flow JSON under `node-red-flows/`, and write a `README.md` per Iron Law 3 in `../aurora/souls/river.md`. README sections follow `../aurora/references/deliverables/manual-format.md`: What this does, Installation, Troubleshooting, Recovery. No chat-only output option.

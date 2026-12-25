@@ -1445,7 +1445,7 @@ The skill debugs and fixes its own output.
 
 **Q: Can I use these skills in my own language?**
 
-Yes. Communicate with Claude in any language - Swedish, English, German, etc. The generated YAML, JSON, and Python will always be in English (required by the tools), but you can write prompts in any language.
+Yes. Communicate with Claude in any language - English, German, etc. Claude replies in your language, but everything it generates (code, comments, file names, README and other docs) is in English. Exceptions are translation files and documents you explicitly ask for in another language.
 
 ---
 

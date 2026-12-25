@@ -19,6 +19,10 @@ Reference skill for Home Assistant configuration and automation.
 
 **Context:** This skill requires intent clarification before any YAML generation. Automations are specific to a user's setup; blueprints are reusable templates. The format (UI vs YAML) affects how entities are referenced.
 
+## Output Language
+
+Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
 ## The Iron Law
 
 ```

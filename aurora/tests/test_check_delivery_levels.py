@@ -1,5 +1,5 @@
 """Tests for the expanded check-delivery.py: conformance levels and the
-definitive language-consistency check (v1.13.0).
+English-docs check.
 
 check-delivery.py is hyphen-named, so it is loaded by path via importlib.
 Fixture projects are built in tmp_path so the test is hermetic.
@@ -63,35 +63,49 @@ class TestConformanceLevels:
         assert cd.highest_level_passed(results) is None
 
 
-class TestLanguageConsistency:
-    def test_mixed_language_fails(self, tmp_path):
-        make_minimal(tmp_path)
-        add_standard(tmp_path)
-        # Make the README Swedish while INSTALL stays English.
-        (tmp_path / "README.md").write_text(
-            f"# Sak\n\n"
-            "## What this does\nDetta är en sak som mäter och styr huset.\n"
-            "## Installation\nSå här gör du för att installera och köra.\n"
-            "## Troubleshooting\nOm det inte fungerar så kan du felsöka.\n"
-            "## Recovery\nÅterställ enheten om den slutar svara.\n",
-            encoding="utf-8",
-        )
-        results = cd.check_language_consistency(tmp_path)
-        assert results and not results[0].passed
+GERMAN = (
+    "# Sensor\n\n## What this does\nDas Gerät misst die Temperatur und sendet sie.\n"
+    "## Installation\nDie Datei wird mit dem Add-on auf das Gerät geladen.\n"
+    "## Troubleshooting\nWenn das nicht geht, ist der Pin falsch.\n"
+    "## Recovery\nDas Gerät neu flashen.\n"
+)
+
+
+class TestLanguage:
+    def test_non_english_doc_fails_strict(self, tmp_path):
+        (tmp_path / "README.md").write_text(GERMAN, encoding="utf-8")
+        results = cd.check_language(tmp_path)
+        assert not results[0].passed
         assert results[0].level == "strict"
+        assert "README.md" in results[0].message
+
+    def test_explicitly_requested_doc_is_allowed(self, tmp_path):
+        (tmp_path / "README.md").write_text(GERMAN, encoding="utf-8")
+        assert cd.check_language(tmp_path, ("README.md",))[0].passed
+
+    def test_exception_covers_only_the_named_doc(self, tmp_path):
+        for name in ("README.md", "INSTALL.md"):
+            (tmp_path / name).write_text(GERMAN, encoding="utf-8")
+        result = cd.check_language(tmp_path, ("README.md",))[0]
+        assert not result.passed and "README.md" not in result.message
 
     def test_all_english_passes(self, tmp_path):
         make_minimal(tmp_path)
         add_standard(tmp_path)
-        results = cd.check_language_consistency(tmp_path)
-        assert all(r.passed for r in results)
+        assert all(r.passed for r in cd.check_language(tmp_path))
 
-    def test_swedish_letters_detected(self):
-        assert cd._looks_swedish("Återställ enheten när den slutar svara helt.")
+    def test_names_and_code_do_not_trigger(self):
+        assert not cd._looks_non_english(
+            "HA by Löfgren: place the sensor in the `Küche` and restart HA.\n"
+            "```yaml\nname: Das ist der Sensor und mit\n```\n"
+        )
 
-    def test_code_fences_do_not_trigger_swedish(self):
-        text = "# Title\n\nAll English prose here.\n\n```yaml\nfor: minutes\n```\n"
-        assert not cd._looks_swedish(text)
+    @pytest.mark.parametrize("text", [
+        "Starte das Gerät neu, wenn der Sensor nicht antwortet.",
+        "Återställ enheten när den slutar svara helt.",
+    ])
+    def test_non_english_detected(self, text):
+        assert cd._looks_non_english(text)
 
 
 class TestGatingHelper:

@@ -11,7 +11,7 @@ D. aurora/SKILL.md carries a Language Rule that splits deliverable
 If any of these regress, the runtime issues from the 2026-05-15 test
 session come back — Volt guesses a board, Volt suggests local-CLI as
 default, questions ship as bare options, READMEs come out in English
-when the user typed Swedish.
+when the user typed another language.
 """
 
 from pathlib import Path
@@ -83,17 +83,17 @@ def test_aurora_skill_has_question_rule():
 
 def test_aurora_skill_has_language_rule_for_deliverables():
     """README/INSTALL/TROUBLESHOOTING in the user's project folder must
-    be written in the user's language. Code stays English. The rule
+    be English regardless of the chat language, like the code. The rule
     lives in aurora/SKILL.md so all specialists inherit it."""
     text = AURORA_SKILL.read_text(encoding="utf-8")
     assert "Language Rule for Deliverables" in text, (
         "aurora/SKILL.md must declare the Language Rule for deliverables."
     )
     lower = text.lower()
-    for marker in ["user's detected language", "always english", "entity_id"]:
+    for marker in ["everything written to disk is english", "explicit request", "translations/de.json", "entity_id"]:
         assert marker.lower() in lower, (
-            f"Language Rule must explicitly cover '{marker}' so the boundary "
-            "between human text and code is unambiguous."
+            f"Language Rule must explicitly cover '{marker}' so the English "
+            "default and its exceptions are unambiguous."
         )
 
 

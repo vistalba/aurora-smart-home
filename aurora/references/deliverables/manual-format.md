@@ -17,7 +17,7 @@ The root README links to each subdirectory's contribution. Per-subdirectory READ
 
 ## Language
 
-The root README and any sub-README MUST be written in the user's detected language per the **Language Rule for Deliverables** in `aurora/SKILL.md`. The same rule applies to every other human-readable file in the project (`INSTALL.md`, `TROUBLESHOOTING.md`, `BOM.md`, `WIRING.md`). The default-to-English fallback only fires when the user explicitly wrote their request in English. A Swedish user gets a Swedish `INSTALL.md` with translated headings, prerequisites, step descriptions, and verification text; only quoted commands, paths, and identifiers stay English.
+The root README, any sub-README, and every other human-readable file in the project (`INSTALL.md`, `TROUBLESHOOTING.md`, `BOM.md`, `WIRING.md`) MUST be written in English per the **Language Rule for Deliverables** in `aurora/SKILL.md`, even when the conversation is in another language. Use another language only for a document the user explicitly asked for in that language; commands, paths, and identifiers stay English even then.
 
 ## Multi-agent README ownership
 

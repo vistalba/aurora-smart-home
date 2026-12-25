@@ -18,6 +18,10 @@ Reference skill for developing Home Assistant custom integrations in Python.
 
 **Context:** This skill requires understanding the integration type (polling vs push, cloud vs local) before generating code. The DataUpdateCoordinator pattern is mandatory for most integrations.
 
+## Output Language
+
+Chat in the user's language, but write every file in English: names, comments, and docs included. Exceptions: translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
+
 ## The Iron Law
 
 ```

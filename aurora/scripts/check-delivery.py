@@ -21,7 +21,7 @@ Usage:
 Conformance levels:
     minimal   it is a real deliverable on disk (README, device YAML)
     standard  the full delivery contract (sections, secrets, BOM datestamp, structure)
-    strict    additionally consistent (one language)
+    strict    additionally all human-readable docs are in English
 
 Exit codes:
     0  all checks at the chosen level passed
@@ -79,9 +79,20 @@ PCB_FILES = [
     "TEST-JIG.md",
 ]
 
-SWEDISH_MARKERS = re.compile(
-    r"\b(?:och|att|med|för|på|är|det|som|av|till|den|en|ett|vi|du|"
-    r"han|hon|de|sig|men|om|så|kan|ha|ska|vill|från|inte)\b",
+# Common function words. Words that also occur in English prose or as
+# smart home abbreviations (die, den, was, man, men, HA) are left out.
+ENGLISH_WORDS = re.compile(
+    r"\b(?:the|and|to|of|is|are|for|with|this|that|when|if|your|you|it|"
+    r"from|on|in|not|or|as|be|by|at)\b",
+    re.IGNORECASE,
+)
+FOREIGN_WORDS = re.compile(
+    r"\b(?:und|der|das|ist|sind|nicht|mit|auf|ein|eine|einen|oder|wird|"
+    r"werden|wenn|dem|zu|von|"
+    r"och|att|med|som|av|ett|det|från|inte|"
+    r"les|des|une|est|pour|dans|avec|"
+    r"el|los|las|una|para|por)\b"
+    r"|\b\w*[à-öø-ÿ]\w*\b",
     re.IGNORECASE,
 )
 
@@ -97,7 +108,7 @@ class CheckResult(NamedTuple):
 # every check at that level and below passes.
 #   minimal  - it is a real deliverable on disk (README, device YAML)
 #   standard - the full delivery contract (sections, secrets, BOM datestamp, structure)
-#   strict   - additionally consistent (one language)
+#   strict   - additionally all human-readable docs are in English
 LEVEL_ORDER = {"minimal": 0, "standard": 1, "strict": 2}
 
 
@@ -246,53 +257,48 @@ def check_subdir_structure(project: Path) -> list[CheckResult]:
     return results
 
 
-# Human-readable docs that must all share one language (the Big Five plus
-# the README). Paths are searched anywhere under the project so hardware/
-# and esphome/ copies are all covered.
+# Human-readable docs that must be English (the Big Five). Paths are
+# searched anywhere under the project so hardware/ and esphome/ copies are
+# all covered.
 HUMAN_DOC_NAMES = ["README.md", "INSTALL.md", "TROUBLESHOOTING.md", "BOM.md", "WIRING.md"]
 
 
-def _looks_swedish(text: str) -> bool:
-    # Swedish-specific letters are the strongest signal; the stop-word list
-    # is the fallback. Strip fenced code so YAML/commands do not skew it.
-    prose = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-    if re.search(r"[åäöÅÄÖ]", prose):
-        return True
-    return len(SWEDISH_MARKERS.findall(prose)) >= 5
+def _looks_non_english(text: str) -> bool:
+    # Strip code so YAML and commands do not skew the count. Comparing
+    # against English words keeps a stray name or umlaut from tripping it.
+    prose = re.sub(r"```.*?```|`[^`\n]*`", "", text, flags=re.DOTALL)
+    return len(FOREIGN_WORDS.findall(prose)) > len(ENGLISH_WORDS.findall(prose))
 
 
-def check_language_consistency(project: Path) -> list[CheckResult]:
-    """Definitive consistency check: every human-readable doc in the project
-    must be in the same language. Absolute correctness needs the conversation,
-    but internal agreement is checkable - a Swedish README with an English
-    INSTALL.md is a Language Rule violation regardless of intent.
+def check_language(project: Path, allowed: tuple[str, ...] = ()) -> list[CheckResult]:
+    """Every human-readable doc must be English per the Language Rule.
+    `allowed` names docs the user explicitly requested in another language,
+    by file name or by path relative to the project.
     """
-    results: list[CheckResult] = []
+    docs = [
+        path.relative_to(project)
+        for name in HUMAN_DOC_NAMES
+        for path in project.rglob(name)
+    ]
+    if not docs:
+        return []
 
-    docs: dict[str, bool] = {}
-    for name in HUMAN_DOC_NAMES:
-        for path in project.rglob(name):
-            content = path.read_text(encoding="utf-8", errors="replace")
-            docs[str(path.relative_to(project))] = _looks_swedish(content)
-
-    if len(docs) < 2:
-        return results  # nothing to compare
-
-    sv = [d for d, is_sv in docs.items() if is_sv]
-    en = [d for d, is_sv in docs.items() if not is_sv]
-    consistent = not sv or not en
-    results.append(CheckResult(
-        "human docs share one language",
-        consistent,
-        "OK" if consistent
-        else f"MISMATCH: Swedish ({', '.join(sv)}) vs English ({', '.join(en)}) - Language Rule violation",
+    wrong = sorted(
+        doc.as_posix() for doc in docs
+        if doc.name not in allowed and doc.as_posix() not in allowed
+        and _looks_non_english((project / doc).read_text(encoding="utf-8", errors="replace"))
+    )
+    return [CheckResult(
+        "human docs are in English",
+        not wrong,
+        "OK" if not wrong
+        else f"NOT ENGLISH: {', '.join(wrong)} - Language Rule violation "
+             "(if the user explicitly asked for it, pass --allow-non-english FILE)",
         level="strict",
-    ))
-
-    return results
+    )]
 
 
-def run_checks(project_path: str) -> tuple[list[CheckResult], bool]:
+def run_checks(project_path: str, allow_non_english: tuple[str, ...] = ()) -> tuple[list[CheckResult], bool]:
     project = Path(project_path)
 
     if not project.exists():
@@ -309,7 +315,7 @@ def run_checks(project_path: str) -> tuple[list[CheckResult], bool]:
     all_results.extend(check_hardware(project))
     all_results.extend(check_bom(project))
     all_results.extend(check_subdir_structure(project))
-    all_results.extend(check_language_consistency(project))
+    all_results.extend(check_language(project, allow_non_english))
 
     overall_pass = all(r.passed for r in all_results)
     return all_results, overall_pass
@@ -345,9 +351,17 @@ def main() -> None:
         help="Conformance level to gate on (default: standard). The exit code "
              "reflects this level; the report still lists every check.",
     )
+    parser.add_argument(
+        "--allow-non-english",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="Doc the user explicitly requested in another language "
+             "(file name or project-relative path). Repeatable.",
+    )
     args = parser.parse_args()
 
-    results, _ = run_checks(args.project)
+    results, _ = run_checks(args.project, tuple(args.allow_non_english))
 
     gated = [r for r in results if at_or_below(r.level, args.level)]
     failures = [r for r in gated if not r.passed]

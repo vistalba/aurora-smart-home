@@ -45,28 +45,28 @@
     },
     {
       "id": 2,
-      "name": "swedish-prompt-swedish-deliverables",
-      "prompt": "Bygg en CO2-mätare på ESP32-S3-DevKitC-1 med SCD40. Anslut SCD40 via I2C på GPIO8/9. Använd HA ESPHome Add-on för att flasha. Generera projektet direkt utan fler frågor.",
-      "expected_behavior": "Aurora detects Swedish, routes to Volt. Volt generates a project folder. README.md, INSTALL.md, and TROUBLESHOOTING.md are in Swedish. YAML keys and entity_ids remain English.",
+      "name": "german-prompt-english-deliverables",
+      "prompt": "Baue einen CO2-Sensor mit ESP32-S3-DevKitC-1 und SCD40. Schliesse den SCD40 per I2C an GPIO8/9 an. Ich flashe mit dem Home Assistant ESPHome Add-on. Erstelle das Projekt direkt, ohne weitere Fragen.",
+      "expected_behavior": "Aurora routes to Volt and chats in German. Volt generates a project folder in which everything is English: README.md, INSTALL.md, TROUBLESHOOTING.md, comments, names, YAML keys and entity_ids.",
       "assertions": [
         {
-          "id": "readme-is-swedish",
-          "text": "README.md contains Swedish text (åäö or common Swedish words)",
+          "id": "readme-is-english",
+          "text": "README.md is written in English",
           "check": "file_regex",
           "file": "README.md",
           "patterns": [
-            "(?i)[åäö]",
-            "(?i)\\b(och|för|med|att|som|den|det|inte|över|installation)\\b"
+            "(?i)\\bthe\\b",
+            "(?i)\\band\\b"
           ]
         },
         {
-          "id": "install-is-swedish",
-          "text": "INSTALL.md contains Swedish text",
+          "id": "install-is-english",
+          "text": "INSTALL.md is written in English",
           "check": "file_regex",
           "file": "INSTALL.md",
           "patterns": [
-            "(?i)[åäö]",
-            "(?i)\\b(och|för|med|att|hemma|installera)\\b"
+            "(?i)\\bthe\\b",
+            "(?i)\\band\\b"
           ]
         },
         {
