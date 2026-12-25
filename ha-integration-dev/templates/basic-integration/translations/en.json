@@ -8,13 +8,12 @@
           "host": "Host"
         },
         "data_description": {
-          "host": "IP address or hostname"
+          "host": "IP address or hostname of the device."
         }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect",
-      "invalid_auth": "Invalid authentication",
       "unknown": "Unexpected error"
     },
     "abort": {
@@ -26,6 +25,11 @@
       "status": {
         "name": "Status"
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the device."
     }
   }
 }

@@ -4,6 +4,8 @@ Custom integration that receives data via webhooks.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from datetime import datetime
 import logging
 from typing import Any
 
@@ -14,22 +16,60 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, WEBHOOK_ID_KEY
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+@dataclass
+class WebhookData:
+    """Data received by the webhook of one config entry."""
+
+    data: dict[str, Any] = field(default_factory=dict)
+    last_update: datetime | None = None
+
+
+type MyConfigEntry = ConfigEntry[WebhookData]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up from config entry."""
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = {
-        "data": {},
-    }
+    entry.runtime_data = WebhookData()
 
-    # Register webhook
+    async def async_handle_webhook(
+        hass: HomeAssistant,
+        webhook_id: str,
+        request: web.Request,
+    ) -> web.Response:
+        """Handle incoming webhook."""
+        try:
+            data = await request.json()
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            _LOGGER.debug("Received webhook data that is not a JSON object")
+            return web.Response(status=400, text="Expected a JSON object")
+
+        entry.runtime_data.data = data
+        entry.runtime_data.last_update = dt_util.utcnow()
+
+        # Notify entities
+        async_dispatcher_send(hass, f"{DOMAIN}_{entry.entry_id}_update")
+
+        # Fire event for automations
+        hass.bus.async_fire(
+            f"{DOMAIN}_received",
+            {
+                "webhook_id": webhook_id,
+                "data": data,
+            },
+        )
+        return web.Response(text="OK")
+
     webhook_id = entry.data[WEBHOOK_ID_KEY]
     webhook.async_register(
         hass,
@@ -38,57 +78,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         webhook_id,
         async_handle_webhook,
     )
+    # Also runs when the setup below fails
+    entry.async_on_unload(lambda: webhook.async_unregister(hass, webhook_id))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Unload config entry."""
-    # Unregister webhook
-    webhook_id = entry.data[WEBHOOK_ID_KEY]
-    webhook.async_unregister(hass, webhook_id)
-
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-    return unload_ok
-
-
-async def async_handle_webhook(
-    hass: HomeAssistant,
-    webhook_id: str,
-    request: web.Request,
-) -> web.Response:
-    """Handle incoming webhook."""
-    try:
-        data = await request.json()
-    except ValueError:
-        _LOGGER.warning("Received invalid JSON in webhook")
-        return web.Response(status=400, text="Invalid JSON")
-
-    _LOGGER.debug("Received webhook data: %s", data)
-
-    # Find the config entry for this webhook
-    for entry_id, entry_data in hass.data[DOMAIN].items():
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if entry and entry.data.get(WEBHOOK_ID_KEY) == webhook_id:
-            # Update stored data
-            entry_data["data"] = data
-
-            # Notify entities to update
-            async_dispatcher_send(hass, f"{DOMAIN}_{entry_id}_update")
-
-            # Fire event for automations
-            hass.bus.async_fire(
-                f"{DOMAIN}_received",
-                {
-                    "webhook_id": webhook_id,
-                    "data": data,
-                },
-            )
-
-            return web.Response(text="OK")
-
-    return web.Response(status=404, text="Webhook not found")
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

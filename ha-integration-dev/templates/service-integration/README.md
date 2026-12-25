@@ -7,14 +7,16 @@ Template for integrations that expose custom services for advanced functionality
 - **Custom Services**: Actions beyond entity control
 - **Response Data**: Services that return information
 - **Schema Validation**: Voluptuous input validation
-- **Entity Targeting**: Services that act on specific entities
+- **Always Available**: Services are registered once and check the config entry
 - **Service Descriptions**: YAML-based UI documentation
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `__init__.py` | Integration setup, service registration |
+| `__init__.py` | Service registration in `async_setup`, entry setup |
+| `api.py` | API client, replace it with your library |
+| `config_flow.py` | Setup and reauthentication |
 | `services.py` | Service handlers and schemas |
 | `services.yaml` | Service descriptions for UI |
 | `const.py` | Service names and constants |
@@ -26,45 +28,37 @@ Template for integrations that expose custom services for advanced functionality
 
 ### 1. Define Service Schema
 
-In `services.py`:
+In `services.py`. Every service has a `config_entry_id`, so it knows which account to use:
 ```python
 SERVICE_SET_MODE_SCHEMA = vol.Schema({
+    vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
     vol.Required("mode"): vol.In(["auto", "manual", "eco"]),
-    vol.Optional("device_id"): cv.string,
-    vol.Optional("temperature"): vol.Coerce(float),
 })
 ```
 
 ### 2. Implement Service Handler
 
-In `services.py`:
+In `async_setup_services` in `services.py`:
 ```python
-async def async_handle_set_mode(call):
+async def handle_set_mode(call: ServiceCall) -> None:
     """Handle the set_mode service call."""
-    mode = call.data["mode"]
-    device_id = call.data.get("device_id")
-
-    # Get coordinator from hass.data
-    coordinator = hass.data[DOMAIN][entry_id]
-
-    # Call API
-    await coordinator.api.set_mode(device_id, mode)
-
-    # Refresh data
-    await coordinator.async_request_refresh()
+    # Raises ServiceValidationError when the entry is missing or not loaded
+    entry = _async_get_entry(hass, call)
+    try:
+        await entry.runtime_data.async_set_mode(call.data["mode"])
+    except MyConnectionError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="cannot_connect"
+        ) from err
 ```
 
 ### 3. Register Services
 
-In `__init__.py`:
+Also in `async_setup_services`, which `async_setup` in `__init__.py` calls. Never register services in `async_setup_entry`, and do not remove them on unload:
 ```python
-async def async_setup_entry(hass, entry):
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SET_MODE,
-        async_handle_set_mode,
-        schema=SERVICE_SET_MODE_SCHEMA,
-    )
+hass.services.async_register(
+    DOMAIN, SERVICE_SET_MODE, handle_set_mode, schema=SERVICE_SET_MODE_SCHEMA
+)
 ```
 
 ### 4. Add Service Descriptions
@@ -75,6 +69,13 @@ set_mode:
   name: Set Mode
   description: Set the operating mode for a device.
   fields:
+    config_entry_id:
+      name: Account
+      description: The account to use.
+      required: true
+      selector:
+        config_entry:
+          integration: your_integration
     mode:
       name: Mode
       description: The mode to set.
@@ -86,12 +87,6 @@ set_mode:
             - auto
             - manual
             - eco
-    device_id:
-      name: Device
-      description: Target device (optional, defaults to all).
-      selector:
-        device:
-          integration: your_integration
 ```
 
 ## Service Patterns
@@ -130,31 +125,22 @@ async def handle_get_diagnostics(call):
 
 ### Entity-Targeted Service
 
-```python
-SERVICE_SCHEMA = vol.Schema({
-    vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
-    vol.Required("brightness"): vol.All(
-        vol.Coerce(int), vol.Range(min=0, max=100)
-    ),
-})
-
-async def handle_set_brightness(call):
-    entity_ids = call.data[ATTR_ENTITY_ID]
-    brightness = call.data["brightness"]
-
-    for entity_id in entity_ids:
-        await set_entity_brightness(entity_id, brightness)
-```
-
-### Service Cleanup on Unload
+For services on entities, let Home Assistant resolve the target. In `async_setup`:
 
 ```python
-async def async_unload_entry(hass, entry):
-    # Remove services when last config entry unloaded
-    if not hass.data[DOMAIN]:
-        hass.services.async_remove(DOMAIN, SERVICE_SET_MODE)
-    return True
+from homeassistant.helpers import service
+
+service.async_register_platform_entity_service(
+    hass,
+    DOMAIN,
+    "set_brightness",
+    entity_domain=LIGHT_DOMAIN,
+    schema={vol.Required("brightness"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100))},
+    func="async_set_brightness_percent",
+)
 ```
+
+This needs Home Assistant 2025.10.
 
 ## When to Use This Template
 
@@ -162,6 +148,10 @@ async def async_unload_entry(hass, entry):
 - Bulk operations on multiple devices
 - Query operations returning data
 - Integration-wide settings
+
+## Quality Scale
+
+See `references/quality-scale.md` for the rules. Tests, documentation, brand images and `codeowners` are yours to add. The manifest uses `"quality_scale": "custom"`, as for every custom integration.
 
 ## Resources
 

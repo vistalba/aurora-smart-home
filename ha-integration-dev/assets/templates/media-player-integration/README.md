@@ -14,7 +14,8 @@ Template for integrations that control media playback devices (speakers, TVs, st
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Integration setup |
-| `config_flow.py` | Device discovery and setup |
+| `api.py` | Client for the device, replace it with your library |
+| `config_flow.py` | Setup with connection test |
 | `coordinator.py` | State polling |
 | `media_player.py` | Full media player entity |
 | `const.py` | Constants and supported features |
@@ -56,6 +57,8 @@ async def async_set_volume_level(self, volume):
     await self.coordinator.api.set_volume(int(volume * 100))
     await self.coordinator.async_request_refresh()
 ```
+
+Catch the exceptions of your client and raise `HomeAssistantError`, as `media_player.py` does.
 
 ### 3. Add Source Selection
 
@@ -176,6 +179,10 @@ _attr_supported_features |= (
 - Streaming devices (Chromecast, Roku)
 - TVs and receivers
 - Music players and streamers
+
+## Quality Scale
+
+See `references/quality-scale.md` for the rules. Tests, documentation, brand images and `codeowners` are yours to add. The manifest uses `"quality_scale": "custom"`, as for every custom integration.
 
 ## Resources
 

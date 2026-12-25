@@ -39,7 +39,12 @@ def test_templates_do_not_hardcode_entity_names(path):
     text = path.read_text(encoding="utf-8")
     assert not re.search(r"_attr_name\s*=\s*f?[\"']", text)
     en = path.parent / "translations" / "en.json"
-    keys = re.findall(r"translation_key\s*=\s*\"([^\"]+)\"", text)
+    # Translated errors use translation_key too, together with translation_domain
+    error = r"translation_domain\s*=\s*DOMAIN,\s*translation_key\s*=\s*\"([^\"]+)\""
+    errors = re.findall(error, text)
+    if errors:
+        assert set(errors) <= set(json.loads(en.read_text(encoding="utf-8"))["exceptions"])
+    keys = re.findall(r"translation_key\s*=\s*\"([^\"]+)\"", re.sub(error, "", text))
     if keys and path.stem in ("sensor", "binary_sensor", "switch"):
         names = json.loads(en.read_text(encoding="utf-8"))["entity"][path.stem]
         assert set(keys) <= set(names)

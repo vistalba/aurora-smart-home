@@ -4,21 +4,19 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_API_KEY
+from homeassistant.const import CONF_API_KEY, CONF_HOST
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
-from .coordinator import MyHubCoordinator
+from .coordinator import MyHubConfigEntry
 
-TO_REDACT = {CONF_API_KEY}
+TO_REDACT = {CONF_API_KEY, CONF_HOST, "id", "unique_id"}
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
+    hass: HomeAssistant, entry: MyHubConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for config entry."""
-    coordinator: MyHubCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     # Serialize devices
     devices_data = {}
@@ -34,7 +32,7 @@ async def async_get_config_entry_diagnostics(
 
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
-        "hub_info": coordinator.hub_info,
+        "hub_info": async_redact_data(coordinator.hub_info, TO_REDACT),
         "devices": devices_data,
         "last_update_success": coordinator.last_update_success,
     }

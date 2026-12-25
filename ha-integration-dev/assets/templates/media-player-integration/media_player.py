@@ -1,26 +1,22 @@
 """Media Player platform for My Media Player Integration."""
 from __future__ import annotations
 
-import logging
-from typing import Any
-
 from homeassistant.components.media_player import (
     MediaPlayerDeviceClass,
     MediaPlayerEntity,
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import MediaPlayerCoordinator
+from .coordinator import MediaPlayerCoordinator, MyConfigEntry
 
-_LOGGER = logging.getLogger(__name__)
+# One command at a time, adjust it to what the device accepts
+PARALLEL_UPDATES = 1
 
 # Map device states to HA states
 STATE_MAP = {
@@ -34,13 +30,11 @@ STATE_MAP = {
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: MyConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up media player from config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-
-    async_add_entities([MyMediaPlayer(coordinator, entry)])
+    async_add_entities([MyMediaPlayer(entry.runtime_data)])
 
 
 class MyMediaPlayer(CoordinatorEntity[MediaPlayerCoordinator], MediaPlayerEntity):
@@ -68,21 +62,17 @@ class MyMediaPlayer(CoordinatorEntity[MediaPlayerCoordinator], MediaPlayerEntity
     def __init__(
         self,
         coordinator: MediaPlayerCoordinator,
-        entry: ConfigEntry,
     ) -> None:
         """Initialize media player."""
         super().__init__(coordinator)
-        self._entry = entry
-        self._attr_unique_id = entry.data[CONF_HOST]
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._entry.data[CONF_HOST])},
-            name=self._entry.data.get(CONF_NAME, "My Media Player"),
+        serial = str(coordinator.config_entry.unique_id)
+        self._attr_unique_id = serial
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, serial)},
+            name=coordinator.config_entry.title,
             manufacturer="My Company",
-            model="Media Player Model",
+            model=coordinator.info.get("model"),
+            serial_number=serial,
         )
 
     @property

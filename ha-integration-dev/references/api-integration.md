@@ -431,13 +431,14 @@ class OAuth2FlowHandler(
     async def async_oauth_create_entry(self, data: dict[str, Any]) -> ConfigFlowResult:
         """Create entry from OAuth data."""
         # Get user info from API
-        async with aiohttp.ClientSession() as session:
-            token = data["token"]["access_token"]
-            async with session.get(
-                "https://api.example.com/me",
-                headers={"Authorization": f"Bearer {token}"},
-            ) as response:
-                user_info = await response.json()
+        session = async_get_clientsession(self.hass)
+        token = data["token"]["access_token"]
+        async with session.get(
+            "https://api.example.com/me",
+            headers={"Authorization": f"Bearer {token}"},
+        ) as response:
+            response.raise_for_status()
+            user_info = await response.json()
 
         # Check for existing entry
         await self.async_set_unique_id(user_info["id"])
@@ -510,7 +511,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise ConfigEntryAuthFailed from err
         raise ConfigEntryNotReady from err
 
-    hass.data[DOMAIN][entry.entry_id] = client
+    entry.runtime_data = client
     return True
 ```
 

@@ -1,45 +1,50 @@
-"""My Service Integration.
-"""
+"""My Service Integration."""
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 
+from .api import MyAuthError, MyConnectionError, MyServiceClient
 from .const import DOMAIN
-from .services import async_setup_services, async_unload_services
+from .services import async_setup_services
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type MyConfigEntry = ConfigEntry[MyServiceClient]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up My Service from config entry."""
-    # Initialize data storage
-    hass.data.setdefault(DOMAIN, {})
-
-    # Create API client and coordinator
-    # client = MyServiceClient(entry.data[CONF_API_KEY])
-    # coordinator = MyServiceCoordinator(hass, client)
-    # await coordinator.async_config_entry_first_refresh()
-
-    # Store coordinator
-    # hass.data[DOMAIN][entry.entry_id] = coordinator
-
-    # Setup services (only once)
-    if len(hass.data[DOMAIN]) == 0:
-        await async_setup_services(hass)
-
-    # Placeholder for coordinator
-    hass.data[DOMAIN][entry.entry_id] = {"entry": entry}
-
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, so they exist even if no entry is loaded."""
+    async_setup_services(hass)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
+    """Set up My Service from config entry."""
+    client = MyServiceClient(entry.data[CONF_API_KEY], async_get_clientsession(hass))
+    try:
+        await client.async_get_account()
+    except MyAuthError as err:
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN,
+            translation_key="invalid_auth",
+        ) from err
+    except MyConnectionError as err:
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+        ) from err
+
+    entry.runtime_data = client
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Unload config entry."""
-    # Remove entry data
-    hass.data[DOMAIN].pop(entry.entry_id, None)
-
-    # Unload services if no entries left
-    if not hass.data[DOMAIN]:
-        await async_unload_services(hass)
-
+    # The actions stay registered. Without a loaded entry they raise an error.
     return True

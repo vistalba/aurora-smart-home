@@ -9,14 +9,15 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import HubDevice
-from .coordinator import MyHubCoordinator
-from .const import DOMAIN
+from .coordinator import MyHubConfigEntry, MyHubCoordinator
 from .entity import MyHubEntity
+
+# The coordinator fetches the data, so updates need no limit
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -30,14 +31,12 @@ class MyHubBinarySensorEntityDescription(BinarySensorEntityDescription):
 BINARY_SENSOR_DESCRIPTIONS: tuple[MyHubBinarySensorEntityDescription, ...] = (
     MyHubBinarySensorEntityDescription(
         key="motion",
-        translation_key="motion",
         device_class=BinarySensorDeviceClass.MOTION,
         value_fn=lambda device: device.sensors.get("motion", False),
         exists_fn=lambda device: "motion" in device.sensors,
     ),
     MyHubBinarySensorEntityDescription(
         key="door",
-        translation_key="door",
         device_class=BinarySensorDeviceClass.DOOR,
         value_fn=lambda device: device.sensors.get("door", False),
         exists_fn=lambda device: "door" in device.sensors,
@@ -53,21 +52,23 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[MyHubBinarySensorEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: MyHubConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up binary sensor platform."""
-    coordinator: MyHubCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
-    entities: list[MyHubBinarySensor] = []
-    for device_id, device in coordinator.data.items():
-        for description in BINARY_SENSOR_DESCRIPTIONS:
-            if description.exists_fn(device):
-                entities.append(
-                    MyHubBinarySensor(coordinator, device_id, description)
-                )
+    @callback
+    def async_add_devices(device_ids: set[str]) -> None:
+        """Add the entities of devices that are new."""
+        async_add_entities(
+            MyHubBinarySensor(coordinator, device_id, description)
+            for device_id in device_ids
+            for description in BINARY_SENSOR_DESCRIPTIONS
+            if description.exists_fn(coordinator.data[device_id])
+        )
 
-    async_add_entities(entities)
+    coordinator.async_add_device_listener(async_add_devices)
 
 
 class MyHubBinarySensor(MyHubEntity, BinarySensorEntity):

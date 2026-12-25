@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- [Integration Quality Scale reference](ha-integration-dev/references/quality-scale.md) with all 54 rules. The [official documentation](https://contributors.home-assistant.io/core/quality-scale/) is the source of truth.
+
+### Changed
+
+- Custom integrations always use `"quality_scale": "custom"` and never claim a tier. Bronze rules are the baseline for new integrations.
+- All ten integration templates follow the official rules: `entry.runtime_data`, connection tests, unique entries, reauthentication, actions in `async_setup`, `PARALLEL_UPDATES`, translated errors, shared web session, fixed polling interval.
+
+### Fixed
+
+- Wrong tier assignments in the integration publishing reference.
+- Syntax error and wrong imports in the Bluetooth template.
+- The conversation agent template failed when an entry was unloaded or a second one was set up.
+
 ## [1.23.0] - 2026-12-16
 
 ### Added

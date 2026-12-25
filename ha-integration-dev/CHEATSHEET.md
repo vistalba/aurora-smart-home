@@ -30,6 +30,7 @@ custom_components/my_integration/
   "config_flow": true,
   "documentation": "https://github.com/...",
   "iot_class": "local_polling",
+  "quality_scale": "custom",
   "requirements": ["my-library==1.0.0"],
   "dependencies": [],
   "integration_type": "hub"
@@ -42,25 +43,24 @@ custom_components/my_integration/
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, PLATFORMS
+from .const import PLATFORMS
 from .coordinator import MyCoordinator
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+type MyConfigEntry = ConfigEntry[MyCoordinator]
+
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up from config entry."""
     coordinator = MyCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Unload config entry."""
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 ```
 
 ## config_flow.py
@@ -262,22 +262,38 @@ SensorStateClass.TOTAL_INCREASING  # Energy (only increases)
 ## Services
 
 ```python
-# In __init__.py
-async def async_setup_entry(hass, entry):
-    ...
+# In __init__.py: register in async_setup, never in async_setup_entry
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+async def async_setup(hass, config):
+    async_setup_services(hass)
+    return True
+
+# In services.py
+@callback
+def async_setup_services(hass):
+    async def async_handle_service(call):
+        """Handle service call."""
+        entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or entry.state is not ConfigEntryState.LOADED
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="entry_not_loaded"
+            )
+        await entry.runtime_data.client.async_do(call.data["target"])
+
     hass.services.async_register(
         DOMAIN,
         "my_service",
         async_handle_service,
         schema=vol.Schema({
-            vol.Required("target"): str,
+            vol.Required("config_entry_id"): cv.string,
+            vol.Required("target"): cv.string,
         }),
     )
-
-async def async_handle_service(call):
-    """Handle service call."""
-    target = call.data["target"]
-    # Do something
 ```
 
 ## Events
@@ -291,9 +307,8 @@ hass.bus.async_fire(
 
 # Listen to event
 async def async_setup_entry(hass, entry):
-    hass.bus.async_listen(
-        f"{DOMAIN}_event",
-        async_handle_event,
+    entry.async_on_unload(
+        hass.bus.async_listen(f"{DOMAIN}_event", async_handle_event)
     )
 ```
 
@@ -303,10 +318,6 @@ async def async_setup_entry(hass, entry):
 class MyOptionsFlow(config_entries.OptionsFlow):
     """Options flow."""
 
-    def __init__(self, config_entry):
-        """Initialize."""
-        self.config_entry = config_entry
-
     async def async_step_init(self, user_input=None):
         """Handle options."""
         if user_input is not None:
@@ -315,9 +326,10 @@ class MyOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
+                # Never offer the polling interval, the developer chooses it
                 vol.Optional(
-                    "scan_interval",
-                    default=self.config_entry.options.get("scan_interval", 30),
+                    "history_days",
+                    default=self.config_entry.options.get("history_days", 7),
                 ): int,
             }),
         )
@@ -327,7 +339,7 @@ class MyConfigFlow(config_entries.ConfigFlow):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return MyOptionsFlow(config_entry)
+        return MyOptionsFlow()
 ```
 
 ## translations/en.json
@@ -387,7 +399,7 @@ async def test_sensor_value(hass, mock_api):
 
 | Task | Pattern |
 |------|---------|
-| Get coordinator | `hass.data[DOMAIN][entry.entry_id]` |
+| Get coordinator | `entry.runtime_data` |
 | Force refresh | `await coordinator.async_request_refresh()` |
 | Check connected | `coordinator.last_update_success` |
 | Unique ID | `f"{device_id}_{sensor_type}"` |

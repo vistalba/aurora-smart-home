@@ -1,93 +1,62 @@
 """Sensor platform for Webhook Integration."""
 from __future__ import annotations
 
-import logging
-from typing import Any
+from homeassistant.components.sensor import (
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.typing import StateType
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_NAME
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from . import MyConfigEntry
+from .entity import WebhookEntity
 
-from .const import DEFAULT_SENSORS, DOMAIN, WEBHOOK_ID_KEY
+# The webhook pushes the data, so updates need no limit
+PARALLEL_UPDATES = 0
 
-_LOGGER = logging.getLogger(__name__)
+# The keys are read from the webhook data
+SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="value",
+        translation_key="value",
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="status",
+        translation_key="status",
+    ),
+    SensorEntityDescription(
+        key="count",
+        translation_key="count",
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+)
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: MyConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up sensors from config entry."""
-    entities = [
-        WebhookSensor(hass, entry, sensor_key)
-        for sensor_key in DEFAULT_SENSORS
-    ]
-    async_add_entities(entities)
+    async_add_entities(
+        WebhookSensor(entry, description) for description in SENSOR_DESCRIPTIONS
+    )
 
 
-class WebhookSensor(SensorEntity):
+class WebhookSensor(WebhookEntity, SensorEntity):
     """Sensor entity for webhook data."""
 
-    _attr_has_entity_name = True
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
     def __init__(
-        self,
-        hass: HomeAssistant,
-        entry: ConfigEntry,
-        sensor_key: str,
+        self, entry: MyConfigEntry, description: SensorEntityDescription
     ) -> None:
         """Initialize sensor."""
-        self.hass = hass
-        self._entry = entry
-        self._sensor_key = sensor_key
-        self._attr_unique_id = f"{entry.entry_id}_{sensor_key}"
-        self._attr_translation_key = sensor_key
+        super().__init__(entry, description.key)
+        self.entity_description = description
 
     @property
-    def device_info(self) -> DeviceInfo:
-        """Return device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._entry.entry_id)},
-            name=self._entry.data[CONF_NAME],
-            manufacturer="Webhook",
-            model="Webhook Receiver",
-            configuration_url=self._webhook_url,
-        )
-
-    @property
-    def _webhook_url(self) -> str:
-        """Return webhook URL."""
-        webhook_id = self._entry.data[WEBHOOK_ID_KEY]
-        return f"/api/webhook/{webhook_id}"
-
-    @property
-    def name(self) -> str:
-        """Return sensor name."""
-        return self._sensor_key.replace("_", " ").title()
-
-    @property
-    def native_value(self) -> Any | None:
-        """Return sensor value."""
-        data = self.hass.data[DOMAIN].get(self._entry.entry_id, {}).get("data", {})
-        return data.get(self._sensor_key)
-
-    async def async_added_to_hass(self) -> None:
-        """When entity is added to hass."""
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                f"{DOMAIN}_{self._entry.entry_id}_update",
-                self._handle_update,
-            )
-        )
-
-    @callback
-    def _handle_update(self) -> None:
-        """Handle data update."""
-        self.async_write_ha_state()
+    def native_value(self) -> StateType:
+        """Return sensor value, unknown until the webhook received it."""
+        return self._entry.runtime_data.data.get(self.entity_description.key)

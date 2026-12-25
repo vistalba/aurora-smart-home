@@ -118,6 +118,9 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -319,6 +322,9 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import PollingCoordinator
 from .entity import PollingEntity
+
+
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
 
 
 async def async_setup_entry(
@@ -579,6 +585,9 @@ from .const import DOMAIN
 from .coordinator import MultiDeviceCoordinator
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -644,60 +653,95 @@ class DeviceTemperatureSensor(CoordinatorEntity[MultiDeviceCoordinator], SensorE
 ### __init__.py
 
 ```python
-"""Integration with custom services."""
+"""Integration with custom actions."""
 from __future__ import annotations
 
-import voluptuous as vol
-
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
-from .coordinator import MyCoordinator
+from .coordinator import MyConfigEntry, MyCoordinator
+from .services import async_setup_services
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, so they exist even if no entry is loaded."""
+    async_setup_services(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up integration."""
     coordinator = MyCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
-
-    # Register services
-    await async_setup_services(hass)
+    entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
-    """Set up services."""
+async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
+    """Unload entry. The actions stay registered."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+```
+
+### services.py
+
+```python
+"""Actions of the integration."""
+from __future__ import annotations
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+
+from .api import MyConnectionError
+from .const import DOMAIN
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the actions of the integration."""
 
     async def handle_refresh(call: ServiceCall) -> None:
-        """Handle refresh all."""
-        for coordinator in hass.data[DOMAIN].values():
-            await coordinator.async_request_refresh()
+        """Refresh all loaded entries."""
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="entry_not_loaded"
+            )
+        for entry in entries:
+            await entry.runtime_data.async_request_refresh()
 
     async def handle_set_mode(call: ServiceCall) -> None:
-        """Handle set mode."""
+        """Set the mode of a device."""
         device_id = call.data["device_id"]
-        mode = call.data["mode"]
-
-        for coordinator in hass.data[DOMAIN].values():
-            await coordinator.client.async_set_mode(device_id, mode)
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            coordinator = entry.runtime_data
+            if device_id not in coordinator.data:
+                continue
+            try:
+                await coordinator.client.async_set_mode(device_id, call.data["mode"])
+            except MyConnectionError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="cannot_connect"
+                ) from err
             await coordinator.async_request_refresh()
+            return
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="device_not_found"
+        )
 
-    hass.services.async_register(
-        DOMAIN,
-        "refresh",
-        handle_refresh,
-    )
-
+    hass.services.async_register(DOMAIN, "refresh", handle_refresh)
     hass.services.async_register(
         DOMAIN,
         "set_mode",
@@ -707,19 +751,6 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             vol.Required("mode"): vol.In(["auto", "manual", "eco"]),
         }),
     )
-
-
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload entry."""
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-        # Remove services if last entry
-        if not hass.data[DOMAIN]:
-            hass.services.async_remove(DOMAIN, "refresh")
-            hass.services.async_remove(DOMAIN, "set_mode")
-
-    return unload_ok
 ```
 
 ### services.yaml

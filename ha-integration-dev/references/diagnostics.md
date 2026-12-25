@@ -46,7 +46,7 @@ async def async_get_config_entry_diagnostics(
     entry: ConfigEntry,
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data.coordinator
 
     return {
         "entry": {
@@ -85,7 +85,7 @@ async def async_get_config_entry_diagnostics(
     entry: ConfigEntry,
 ) -> dict[str, Any]:
     """Return diagnostics for config entry."""
-    hub = hass.data[DOMAIN][entry.entry_id]
+    hub = entry.runtime_data
 
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
@@ -107,7 +107,7 @@ async def async_get_device_diagnostics(
     device: DeviceEntry,
 ) -> dict[str, Any]:
     """Return diagnostics for a specific device."""
-    hub = hass.data[DOMAIN][entry.entry_id]
+    hub = entry.runtime_data
 
     # Find device by identifier
     device_id = next(
@@ -231,16 +231,16 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, str]:
     info: dict[str, str] = {}
 
     # Check if integration is loaded
-    if DOMAIN not in hass.data:
+    loaded_entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not loaded_entries:
         info["status"] = "Not loaded"
         return info
 
     # Get hub status
-    for entry_id, hub in hass.data[DOMAIN].items():
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if entry:
-            info[f"{entry.title} status"] = "Connected" if hub.connected else "Disconnected"
-            info[f"{entry.title} devices"] = str(len(hub.devices))
+    for entry in loaded_entries:
+        hub = entry.runtime_data
+        info[f"{entry.title} status"] = "Connected" if hub.connected else "Disconnected"
+        info[f"{entry.title} devices"] = str(len(hub.devices))
 
     return info
 ```
@@ -280,16 +280,12 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, str | bool]:
         "api_endpoint": system_health.async_check_can_reach_url(hass, API_URL),
     }
 
-    if DOMAIN in hass.data:
-        for entry_id, data in hass.data[DOMAIN].items():
-            entry = hass.config_entries.async_get_entry(entry_id)
-            coordinator = data.get("coordinator")
-
-            if entry and coordinator:
-                info[entry.title] = (
-                    "OK" if coordinator.last_update_success
-                    else f"Error: {coordinator.last_exception}"
-                )
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        coordinator = entry.runtime_data.coordinator
+        info[entry.title] = (
+            "OK" if coordinator.last_update_success
+            else f"Error: {coordinator.last_exception}"
+        )
 
     return info
 ```
@@ -409,9 +405,9 @@ async def async_get_config_entry_diagnostics(
     entry: ConfigEntry,
 ) -> dict[str, Any]:
     """Return diagnostics for config entry."""
-    data = hass.data[DOMAIN][entry.entry_id]
-    coordinator = data["coordinator"]
-    client = data["client"]
+    data = entry.runtime_data
+    coordinator = data.coordinator
+    client = data.client
 
     diagnostics = {
         "entry": {
@@ -460,7 +456,7 @@ async def async_get_device_diagnostics(
     device: DeviceEntry,
 ) -> dict[str, Any]:
     """Return diagnostics for specific device."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data.coordinator
 
     # Find device ID
     device_id = next(
@@ -510,7 +506,8 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
         "api_reachable": system_health.async_check_can_reach_url(hass, API_ENDPOINT),
     }
 
-    if DOMAIN not in hass.data:
+    loaded_entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not loaded_entries:
         info["status"] = "Not configured"
         return info
 
@@ -518,15 +515,14 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
     devices = 0
     errors = []
 
-    for entry_id, data in hass.data[DOMAIN].items():
+    for entry in loaded_entries:
         entries += 1
-        coordinator = data.get("coordinator")
+        coordinator = entry.runtime_data.coordinator
 
         if coordinator:
             devices += len(coordinator.data.get("devices", {}))
 
             if not coordinator.last_update_success:
-                entry = hass.config_entries.async_get_entry(entry_id)
                 errors.append(f"{entry.title}: {coordinator.last_exception}")
 
     info["configured_entries"] = entries

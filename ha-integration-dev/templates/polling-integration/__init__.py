@@ -1,22 +1,18 @@
-"""My Integration with polling.
-"""
+"""My Integration with polling."""
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
-from .coordinator import MyCoordinator
+from .coordinator import MyConfigEntry, MyCoordinator
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
-
-type MyConfigEntry = ConfigEntry[MyCoordinator]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up My Integration from a config entry."""
     coordinator = MyCoordinator(hass, entry)
+    # Raises ConfigEntryNotReady or ConfigEntryAuthFailed when the update fails
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator

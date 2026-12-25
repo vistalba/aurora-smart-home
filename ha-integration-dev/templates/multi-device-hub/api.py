@@ -6,6 +6,8 @@ from typing import Any
 
 import aiohttp
 
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
+
 
 @dataclass
 class HubDevice:
@@ -35,11 +37,13 @@ class MyHubConnectionError(MyHubApiError):
 class MyHubClient:
     """API client for My Smart Hub."""
 
-    def __init__(self, host: str, api_key: str) -> None:
+    def __init__(
+        self, host: str, api_key: str, session: aiohttp.ClientSession
+    ) -> None:
         """Initialize the client."""
         self.host = host
         self.api_key = api_key
-        self._session: aiohttp.ClientSession | None = None
+        self._session = session
 
     async def async_get_hub_info(self) -> dict[str, Any]:
         """Get hub information."""
@@ -84,26 +88,17 @@ class MyHubClient:
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Make API request."""
-        if self._session is None:
-            self._session = aiohttp.ClientSession()
-
         headers = {"Authorization": f"Bearer {self.api_key}"}
         url = f"http://{self.host}{path}"
 
         try:
             async with self._session.request(
-                method, url, headers=headers, **kwargs
+                method, url, headers=headers, timeout=REQUEST_TIMEOUT, **kwargs
             ) as resp:
-                if resp.status == 401:
+                if resp.status in (401, 403):
                     raise MyHubAuthError("Invalid API key")
                 if resp.status >= 400:
                     raise MyHubApiError(f"API error: {resp.status}")
                 return await resp.json()
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise MyHubConnectionError(f"Connection error: {err}") from err
-
-    async def async_close(self) -> None:
-        """Close the session."""
-        if self._session:
-            await self._session.close()
-            self._session = None

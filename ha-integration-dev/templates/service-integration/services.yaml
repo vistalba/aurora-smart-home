@@ -4,6 +4,13 @@ get_data:
   name: Get Data
   description: Retrieve data from the service (returns data).
   fields:
+    config_entry_id:
+      name: Account
+      description: The account to use.
+      required: true
+      selector:
+        config_entry:
+          integration: my_service
     device_id:
       name: Device ID
       description: The device to get data from.
@@ -26,6 +33,13 @@ query_status:
   name: Query Status
   description: Query device status with optional response.
   fields:
+    config_entry_id:
+      name: Account
+      description: The account to use.
+      required: true
+      selector:
+        config_entry:
+          integration: my_service
     device_id:
       name: Device ID
       description: The device to query.
@@ -43,6 +57,13 @@ execute_action:
   name: Execute Action
   description: Execute an action on the device (no response).
   fields:
+    config_entry_id:
+      name: Account
+      description: The account to use.
+      required: true
+      selector:
+        config_entry:
+          integration: my_service
     device_id:
       name: Device ID
       description: The device to act on.

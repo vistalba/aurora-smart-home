@@ -7,6 +7,10 @@
         "data": {
           "host": "Host",
           "api_key": "API Key"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the hub.",
+          "api_key": "The API key of the hub."
         }
       },
       "reconfigure": {
@@ -15,6 +19,20 @@
         "data": {
           "host": "Host",
           "api_key": "API Key"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the hub.",
+          "api_key": "The API key of the hub."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Authentication Expired",
+        "description": "The hub rejected the API key. Enter a new one.",
+        "data": {
+          "api_key": "API Key"
+        },
+        "data_description": {
+          "api_key": "The API key of the hub."
         }
       }
     },
@@ -25,38 +43,13 @@
     },
     "abort": {
       "already_configured": "Hub is already configured",
-      "reconfigure_successful": "Reconfiguration successful"
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Options",
-        "data": {
-          "scan_interval": "Scan interval"
-        }
-      }
+      "reconfigure_successful": "Reconfiguration successful",
+      "reauth_successful": "Re-authentication was successful",
+      "wrong_hub": "This is a different hub"
     }
   },
   "entity": {
-    "sensor": {
-      "temperature": {
-        "name": "Temperature"
-      },
-      "humidity": {
-        "name": "Humidity"
-      },
-      "battery": {
-        "name": "Battery"
-      }
-    },
     "binary_sensor": {
-      "motion": {
-        "name": "Motion"
-      },
-      "door": {
-        "name": "Door"
-      },
       "online": {
         "name": "Online"
       }
@@ -68,6 +61,17 @@
       "night_light": {
         "name": "Night Light"
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Could not connect to the hub."
+    },
+    "invalid_auth": {
+      "message": "The hub rejected the API key."
+    },
+    "command_failed": {
+      "message": "The hub did not accept the command."
     }
   }
 }

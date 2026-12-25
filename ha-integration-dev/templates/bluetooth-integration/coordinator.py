@@ -7,10 +7,9 @@ This demonstrates:
 """
 from __future__ import annotations
 
-import asyncio
 import logging
+from collections.abc import Callable
 from datetime import timedelta
-from typing import TYPE_CHECKING
 
 from bleak import BleakClient, BleakError
 from bleak.backends.device import BLEDevice
@@ -18,9 +17,13 @@ from bleak.backends.device import BLEDevice
 from homeassistant.components.bluetooth import (
     BluetoothCallbackMatcher,
     BluetoothChange,
+    BluetoothScanningMode,
     BluetoothServiceInfoBleak,
+    async_address_present,
+    async_ble_device_from_address,
     async_register_callback,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
@@ -34,10 +37,9 @@ from .const import (
     DOMAIN,
 )
 
-if TYPE_CHECKING:
-    from . import MyConfigEntry
-
 _LOGGER = logging.getLogger(__name__)
+
+type MyConfigEntry = ConfigEntry[MyBluetoothCoordinator]
 
 
 class MyBluetoothCoordinator(DataUpdateCoordinator[dict]):
@@ -55,17 +57,17 @@ class MyBluetoothCoordinator(DataUpdateCoordinator[dict]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
         self.ble_device = ble_device
         self.address = entry.data["address"]
-        self._cancel_bluetooth_callback: callable | None = None
 
         # Cached data from advertisements
         self._advertisement_data: dict = {}
 
-    def async_start(self) -> callable:
+    def async_start(self) -> Callable[[], None]:
         """Start listening for Bluetooth advertisements."""
         @callback
         def _async_bluetooth_callback(
@@ -84,20 +86,18 @@ class MyBluetoothCoordinator(DataUpdateCoordinator[dict]):
 
             # Update coordinator data
             self.async_set_updated_data({
-                **self.data or {},
+                **(self.data or {}),
                 **self._advertisement_data,
                 "rssi": service_info.rssi,
             })
 
         # Register for advertisements from this device
-        self._cancel_bluetooth_callback = async_register_callback(
+        return async_register_callback(
             self.hass,
             _async_bluetooth_callback,
             BluetoothCallbackMatcher(address=self.address),
             BluetoothScanningMode.PASSIVE,
         )
-
-        return self._cancel_bluetooth_callback
 
     async def _async_update_data(self) -> dict:
         """Fetch data from the Bluetooth device.
@@ -106,21 +106,26 @@ class MyBluetoothCoordinator(DataUpdateCoordinator[dict]):
         Use this for active connections when you need to read
         characteristics that aren't broadcast in advertisements.
         """
+        # Without this check, old advertisements keep the entities available
+        if not async_address_present(self.hass, self.address, connectable=False):
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="device_not_found",
+            )
+
         try:
             # Option 1: Just return advertisement data (passive)
             if self._advertisement_data:
-                return {
-                    **self._advertisement_data,
-                    "last_seen": self.hass.loop.time(),
-                }
+                return {**(self.data or {}), **self._advertisement_data}
 
             # Option 2: Active connection to read characteristics
             return await self._async_read_device_data()
 
-        except BleakError as err:
-            raise UpdateFailed(f"Error communicating with device: {err}") from err
-        except asyncio.TimeoutError as err:
-            raise UpdateFailed("Timeout connecting to device") from err
+        except (BleakError, TimeoutError) as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+            ) from err
 
     async def _async_read_device_data(self) -> dict:
         """Read data from device via active BLE connection.
@@ -136,7 +141,10 @@ class MyBluetoothCoordinator(DataUpdateCoordinator[dict]):
         )
 
         if not ble_device:
-            raise UpdateFailed("Device not found")
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="device_not_found",
+            )
 
         async with BleakClient(ble_device) as client:
             # Read battery level
@@ -182,9 +190,3 @@ class MyBluetoothCoordinator(DataUpdateCoordinator[dict]):
 
         return data
 
-
-# Import needed for async_ble_device_from_address
-from homeassistant.components.bluetooth import (
-    async_ble_device_from_address,
-    BluetoothScanningMode,
-)

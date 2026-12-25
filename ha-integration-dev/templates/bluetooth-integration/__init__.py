@@ -8,26 +8,15 @@ This template demonstrates:
 """
 from __future__ import annotations
 
-import logging
-
-from homeassistant.components.bluetooth import (
-    BluetoothScanningMode,
-    BluetoothServiceInfoBleak,
-    async_ble_device_from_address,
-)
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import DOMAIN
-from .coordinator import MyBluetoothCoordinator
-
-_LOGGER = logging.getLogger(__name__)
+from .coordinator import MyBluetoothCoordinator, MyConfigEntry
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
-
-type MyConfigEntry = ConfigEntry[MyBluetoothCoordinator]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
@@ -41,7 +30,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
 
     if not ble_device:
         raise ConfigEntryNotReady(
-            f"Could not find Bluetooth device with address {address}"
+            translation_domain=DOMAIN,
+            translation_key="device_not_found",
         )
 
     # Create coordinator

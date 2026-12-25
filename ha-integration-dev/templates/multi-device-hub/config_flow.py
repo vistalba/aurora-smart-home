@@ -1,35 +1,58 @@
 """Config flow for My Smart Hub."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import (
-    ConfigEntry,
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlow,
-)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_API_KEY, CONF_HOST
-from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
-    NumberSelector,
-    NumberSelectorConfig,
-    NumberSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .api import MyHubAuthError, MyHubClient, MyHubConnectionError
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .api import MyHubApiError, MyHubAuthError, MyHubClient
+from .const import _LOGGER, DOMAIN
+
+PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+STEP_USER_DATA_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_HOST): TextSelector(),
+        vol.Required(CONF_API_KEY): PASSWORD_SELECTOR,
+    }
+)
+STEP_REAUTH_DATA_SCHEMA = vol.Schema({vol.Required(CONF_API_KEY): PASSWORD_SELECTOR})
 
 
 class MyHubConfigFlow(ConfigFlow, domain=DOMAIN):
     """Config flow for My Smart Hub."""
 
     VERSION = 1
+
+    async def _async_validate(
+        self, data: Mapping[str, Any], errors: dict[str, str]
+    ) -> dict[str, Any] | None:
+        """Test the connection, return the hub info or fill the errors."""
+        client = MyHubClient(
+            data[CONF_HOST],
+            data[CONF_API_KEY],
+            async_get_clientsession(self.hass),
+        )
+        try:
+            return await client.async_get_hub_info()
+        except MyHubAuthError:
+            errors["base"] = "invalid_auth"
+        except MyHubApiError:
+            errors["base"] = "cannot_connect"
+        except Exception:
+            _LOGGER.exception("Unexpected exception")
+            errors["base"] = "unknown"
+        return None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -38,39 +61,19 @@ class MyHubConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            # Validate connection
-            client = MyHubClient(user_input[CONF_HOST], user_input[CONF_API_KEY])
-            try:
-                hub_info = await client.async_get_hub_info()
-            except MyHubAuthError:
-                errors["base"] = "invalid_auth"
-            except MyHubConnectionError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                errors["base"] = "unknown"
-            else:
+            if hub_info := await self._async_validate(user_input, errors):
                 # Use hub ID as unique_id
-                await self.async_set_unique_id(hub_info["id"])
+                await self.async_set_unique_id(str(hub_info["id"]))
                 self._abort_if_unique_id_configured()
-
                 return self.async_create_entry(
                     title=hub_info.get("name", "My Hub"),
                     data=user_input,
                 )
-            finally:
-                await client.async_close()
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_HOST): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.TEXT)
-                    ),
-                    vol.Required(CONF_API_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
-                }
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA, user_input
             ),
             errors=errors,
         )
@@ -83,78 +86,47 @@ class MyHubConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            # Validate new settings
-            client = MyHubClient(user_input[CONF_HOST], user_input[CONF_API_KEY])
-            try:
-                await client.async_get_hub_info()
-            except MyHubAuthError:
-                errors["base"] = "invalid_auth"
-            except MyHubConnectionError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                errors["base"] = "unknown"
-            else:
+            if hub_info := await self._async_validate(user_input, errors):
+                await self.async_set_unique_id(str(hub_info["id"]))
+                self._abort_if_unique_id_mismatch(reason="wrong_hub")
                 return self.async_update_reload_and_abort(
-                    entry,
-                    data_updates=user_input,
+                    entry, data_updates=user_input
                 )
-            finally:
-                await client.async_close()
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.TEXT)
-                    ),
-                    vol.Required(CONF_API_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
-                }
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA,
+                user_input or {CONF_HOST: entry.data[CONF_HOST]},
             ),
             errors=errors,
         )
 
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Get options flow."""
-        return MyHubOptionsFlow(config_entry)
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start reauthentication after ConfigEntryAuthFailed."""
+        return await self.async_step_reauth_confirm()
 
-
-class MyHubOptionsFlow(OptionsFlow):
-    """Options flow for My Smart Hub."""
-
-    def __init__(self, config_entry: ConfigEntry) -> None:
-        """Initialize options flow."""
-        self.config_entry = config_entry
-
-    async def async_step_init(
+    async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle options."""
+        """Ask for a new API key."""
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            entry = self._get_reauth_entry()
+            if hub_info := await self._async_validate(
+                {**entry.data, **user_input}, errors
+            ):
+                await self.async_set_unique_id(str(hub_info["id"]))
+                self._abort_if_unique_id_mismatch(reason="wrong_hub")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=user_input
+                )
 
         return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(
-                        "scan_interval",
-                        default=self.config_entry.options.get(
-                            "scan_interval", DEFAULT_SCAN_INTERVAL
-                        ),
-                    ): NumberSelector(
-                        NumberSelectorConfig(
-                            min=10,
-                            max=300,
-                            step=10,
-                            mode=NumberSelectorMode.SLIDER,
-                            unit_of_measurement="seconds",
-                        )
-                    ),
-                }
-            ),
+            step_id="reauth_confirm",
+            data_schema=STEP_REAUTH_DATA_SCHEMA,
+            errors=errors,
         )

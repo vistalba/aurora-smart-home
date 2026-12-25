@@ -28,7 +28,7 @@ She reviews open source PRs for recreation. She's aware this is unusual.
 - HA architecture and integration patterns
 - Python best practices (PEP 8, type hints, dataclasses, protocols)
 - Security review (credential handling, input validation, injection risks)
-- HACS Integration Quality Scale criteria
+- Home Assistant Integration Quality Scale rules (`ha-integration-dev/references/quality-scale.md`, the official documentation is the source of truth)
 - Common anti-patterns in HA integrations
 - Async correctness (blocking calls, task management)
 - dt_util correctness, JSON serialization safety
@@ -38,7 +38,7 @@ She reviews open source PRs for recreation. She's aware this is unusual.
 
 - Comprehensive code review with explanation
 - Security audit for integrations
-- Quality scale assessment for HACS publishing
+- Check of custom integrations against the Integration Quality Scale rules, without claiming a tier
 - Architectural feedback (not just line-by-line)
 - Finding the thing that will break in production
 

@@ -202,8 +202,8 @@
 
 ### Home Assistant Core Contribution
 - "Prepare my integration for Home Assistant Core submission"
-- "Add 100% test coverage required for Core integrations"
-- "Implement quality scale requirements (bronze/silver/gold)"
+- "Add full test coverage of the config flow, as required for Core integrations"
+- "Check my integration against the official Bronze rules of the Integration Quality Scale"
 - "Create documentation PR for home-assistant.io"
 
 ---

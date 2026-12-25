@@ -44,6 +44,9 @@ from homeassistant.util import ulid
 from .const import DOMAIN
 
 
+PARALLEL_UPDATES = 0  # Do not queue conversations
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -145,6 +148,7 @@ from homeassistant.components.conversation import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import ulid
 
 from .const import DOMAIN
@@ -255,19 +259,18 @@ Always respond in the same language as the user."""
         """Call LLM API."""
         # Implementation depends on your LLM provider
         # Example for local Ollama:
-        import aiohttp
-
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                "http://localhost:11434/api/chat",
-                json={
-                    "model": "llama3",
-                    "messages": [{"role": "system", "content": system}] + messages,
-                    "stream": False,
-                },
-            ) as resp:
-                data = await resp.json()
-                return data["message"]["content"]
+        session = async_get_clientsession(self.hass)
+        async with session.post(
+            "http://localhost:11434/api/chat",
+            json={
+                "model": "llama3",
+                "messages": [{"role": "system", "content": system}] + messages,
+                "stream": False,
+            },
+        ) as resp:
+            resp.raise_for_status()
+            data = await resp.json()
+            return data["message"]["content"]
 
     async def _parse_and_execute(self, response: str) -> str | None:
         """Parse LLM response and execute actions."""
@@ -291,39 +294,31 @@ Always respond in the same language as the user."""
 
 ## Register Conversation Agent
 
-In `__init__.py`:
+The entity in `conversation.py` makes the agent available to Assist, so `__init__.py` only stores it. See `templates/conversation-agent/`.
 
 ```python
-"""My integration with conversation agent.
-"""
+"""My integration with conversation agent."""
 
-from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
 from .conversation_agent import LLMConversationAgent
 
 PLATFORMS = ["conversation"]
 
+type MyConfigEntry = ConfigEntry[LLMConversationAgent]
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up integration."""
-    hass.data.setdefault(DOMAIN, {})
-
-    # Register conversation agent
-    agent = LLMConversationAgent(hass, entry)
-    conversation.async_set_agent(hass, entry, agent)
-    hass.data[DOMAIN][entry.entry_id] = agent
+    entry.runtime_data = LLMConversationAgent(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Unload integration."""
-    conversation.async_unset_agent(hass, entry)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 ```
 

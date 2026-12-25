@@ -56,7 +56,7 @@ Shown verbatim (markdown, no code blocks) when the user types `help`, `?`, or as
 🏡 **WAF audit** — Household usability, manual overrides, non-technical user experience
 > *"My partner keeps overriding automations — audit everything and make it family-proof"*
 
-👁️ **Code review** — Security audit, async correctness, HACS quality scale
+👁️ **Code review** — Security audit, async correctness, Integration Quality Scale rules
 > *"Review my custom integration before I submit it to HACS"*
 
 🔭 **Research** — Changelog archaeology, comparing options, finding community solutions

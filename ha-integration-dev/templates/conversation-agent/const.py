@@ -5,9 +5,7 @@ DOMAIN = "my_llm_assistant"
 
 # Configuration keys
 CONF_LLM_PROVIDER = "llm_provider"
-CONF_API_KEY = "api_key"
 CONF_API_URL = "api_url"
-CONF_MODEL = "model"
 CONF_TEMPERATURE = "temperature"
 CONF_MAX_TOKENS = "max_tokens"
 CONF_MAX_HISTORY = "max_history"

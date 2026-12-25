@@ -25,17 +25,12 @@
       "not_supported": "Device is not supported"
     }
   },
-  "entity": {
-    "sensor": {
-      "battery": {
-        "name": "Battery"
-      },
-      "temperature": {
-        "name": "Temperature"
-      },
-      "rssi": {
-        "name": "Signal Strength"
-      }
+  "exceptions": {
+    "device_not_found": {
+      "message": "The Bluetooth device is not in range."
+    },
+    "cannot_connect": {
+      "message": "Could not connect to the Bluetooth device."
     }
   }
 }

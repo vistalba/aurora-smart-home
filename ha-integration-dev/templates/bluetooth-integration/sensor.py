@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -20,6 +19,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    EntityCategory,
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
@@ -27,26 +27,31 @@ from homeassistant.helpers.device_registry import (
     CONNECTION_BLUETOOTH,
     DeviceInfo,
 )
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import MyConfigEntry
 from .const import DOMAIN
-from .coordinator import MyBluetoothCoordinator
+from .coordinator import MyBluetoothCoordinator, MyConfigEntry
+
+# The coordinator fetches the data, so updates need no limit
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
 class MyBluetoothSensorDescription(SensorEntityDescription):
     """Describes a Bluetooth device sensor."""
 
-    value_fn: Callable[[dict], Any]
+    value_fn: Callable[[dict], StateType]
     available_fn: Callable[[dict], bool] = lambda data: True
 
 
+# These are named after their device class, which Home Assistant translates.
+# Set translation_key when no device class fits.
 SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
     MyBluetoothSensorDescription(
         key="battery",
-        translation_key="battery",
+        entity_category=EntityCategory.DIAGNOSTIC,
         native_unit_of_measurement=PERCENTAGE,
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
@@ -55,7 +60,6 @@ SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
     ),
     MyBluetoothSensorDescription(
         key="temperature",
-        translation_key="temperature",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -64,7 +68,7 @@ SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
     ),
     MyBluetoothSensorDescription(
         key="rssi",
-        translation_key="rssi",
+        entity_category=EntityCategory.DIAGNOSTIC,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         state_class=SensorStateClass.MEASUREMENT,
@@ -78,7 +82,7 @@ SENSOR_DESCRIPTIONS: tuple[MyBluetoothSensorDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MyConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Bluetooth device sensors."""
     coordinator = entry.runtime_data
@@ -133,7 +137,7 @@ class MyBluetoothSensor(
         return self.entity_description.available_fn(self.coordinator.data)
 
     @property
-    def native_value(self) -> Any:
+    def native_value(self) -> StateType:
         """Return the sensor value."""
         if self.coordinator.data is None:
             return None

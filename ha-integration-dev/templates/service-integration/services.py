@@ -1,17 +1,27 @@
 """Services for My Service Integration."""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import ATTR_DEVICE_ID
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
+from .api import MyApiError, MyAuthError
 from .const import (
     ATTR_ACTION,
+    ATTR_CONFIG_ENTRY_ID,
     ATTR_DATA_TYPE,
-    ATTR_DEVICE_ID,
     ATTR_PARAMETERS,
     ATTR_QUERY,
     DOMAIN,
@@ -21,10 +31,17 @@ from .const import (
     _LOGGER,
 )
 
+if TYPE_CHECKING:
+    from . import MyConfigEntry
+
+# The device ID becomes part of a URL, so only accept safe characters
+DEVICE_ID = vol.All(cv.string, vol.Match(r"^[a-zA-Z0-9_-]+$"))
+
 # Service schemas
 GET_DATA_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_DEVICE_ID): cv.string,
+        vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        vol.Required(ATTR_DEVICE_ID): DEVICE_ID,
         vol.Required(ATTR_DATA_TYPE, default="status"): vol.In(
             ["status", "history", "config"]
         ),
@@ -33,41 +50,73 @@ GET_DATA_SCHEMA = vol.Schema(
 
 QUERY_STATUS_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_DEVICE_ID): cv.string,
+        vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        vol.Required(ATTR_DEVICE_ID): DEVICE_ID,
         vol.Optional(ATTR_QUERY): cv.string,
     }
 )
 
 EXECUTE_ACTION_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_DEVICE_ID): cv.string,
+        vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        vol.Required(ATTR_DEVICE_ID): DEVICE_ID,
         vol.Required(ATTR_ACTION): vol.In(["restart", "refresh", "clear_cache"]),
         vol.Optional(ATTR_PARAMETERS): dict,
     }
 )
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
-    """Set up integration services."""
+def _async_get_entry(hass: HomeAssistant, call: ServiceCall) -> MyConfigEntry:
+    """Return the loaded config entry the action targets.
+
+    With Home Assistant 2026.3 or newer as the minimum version, use
+    async_get_config_entry from homeassistant.helpers.service instead.
+    """
+    entry = hass.config_entries.async_get_entry(call.data[ATTR_CONFIG_ENTRY_ID])
+    if entry is None or entry.domain != DOMAIN:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="entry_not_found",
+        )
+    if entry.state is not ConfigEntryState.LOADED:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="entry_not_loaded",
+            translation_placeholders={"title": entry.title},
+        )
+    return entry
+
+
+def _action_error(
+    hass: HomeAssistant, entry: MyConfigEntry, err: MyApiError
+) -> HomeAssistantError:
+    """Return the error for the user, and start reauthentication if needed."""
+    if isinstance(err, MyAuthError):
+        entry.async_start_reauth(hass)
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_auth",
+        )
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="cannot_connect",
+    )
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the actions of the integration."""
 
     async def handle_get_data(call: ServiceCall) -> ServiceResponse:
-        """Handle get_data service - returns data only."""
+        """Handle get_data action - returns data only."""
+        entry = _async_get_entry(hass, call)
         device_id = call.data[ATTR_DEVICE_ID]
         data_type = call.data[ATTR_DATA_TYPE]
 
-        # Get coordinator (assumes single entry for simplicity)
-        if not hass.data.get(DOMAIN):
-            return {"error": "Integration not configured"}
-
-        coordinator = next(iter(hass.data[DOMAIN].values()))
-
-        # Fetch data based on type
-        if data_type == "status":
-            data = await coordinator.client.async_get_status(device_id)
-        elif data_type == "history":
-            data = await coordinator.client.async_get_history(device_id)
-        else:  # config
-            data = await coordinator.client.async_get_config(device_id)
+        try:
+            data = await entry.runtime_data.async_get_data(device_id, data_type)
+        except MyApiError as err:
+            raise _action_error(hass, entry, err) from err
 
         return {
             "device_id": device_id,
@@ -75,15 +124,16 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             "data": data,
         }
 
-    async def handle_query_status(call: ServiceCall) -> ServiceResponse | None:
-        """Handle query_status service - optional response."""
+    async def handle_query_status(call: ServiceCall) -> ServiceResponse:
+        """Handle query_status action - optional response."""
+        entry = _async_get_entry(hass, call)
         device_id = call.data[ATTR_DEVICE_ID]
         query = call.data.get(ATTR_QUERY)
 
-        coordinator = next(iter(hass.data[DOMAIN].values()))
-
-        # Get status
-        status = await coordinator.client.async_query(device_id, query)
+        try:
+            status = await entry.runtime_data.async_query(device_id, query)
+        except MyApiError as err:
+            raise _action_error(hass, entry, err) from err
 
         # Return response only if caller expects it
         if call.return_response:
@@ -95,17 +145,18 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         return None
 
     async def handle_execute_action(call: ServiceCall) -> None:
-        """Handle execute_action service - no response."""
+        """Handle execute_action action - no response."""
+        entry = _async_get_entry(hass, call)
         device_id = call.data[ATTR_DEVICE_ID]
         action = call.data[ATTR_ACTION]
-        parameters = call.data.get(ATTR_PARAMETERS, {})
+        parameters: dict[str, Any] = call.data.get(ATTR_PARAMETERS, {})
 
-        coordinator = next(iter(hass.data[DOMAIN].values()))
+        try:
+            await entry.runtime_data.async_execute(device_id, action, parameters)
+        except MyApiError as err:
+            raise _action_error(hass, entry, err) from err
 
-        # Execute action
-        await coordinator.client.async_execute(device_id, action, parameters)
-
-        _LOGGER.info("Executed %s on device %s", action, device_id)
+        _LOGGER.debug("Executed %s on device %s", action, device_id)
 
     # Register services with appropriate response modes
 
@@ -135,10 +186,3 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         schema=EXECUTE_ACTION_SCHEMA,
         # supports_response=SupportsResponse.NONE is default
     )
-
-
-async def async_unload_services(hass: HomeAssistant) -> None:
-    """Unload integration services."""
-    hass.services.async_remove(DOMAIN, SERVICE_GET_DATA)
-    hass.services.async_remove(DOMAIN, SERVICE_QUERY_STATUS)
-    hass.services.async_remove(DOMAIN, SERVICE_EXECUTE_ACTION)

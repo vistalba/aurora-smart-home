@@ -41,7 +41,8 @@ custom_components/my_integration/
   "dependencies": [],
   "documentation": "https://github.com/user/my_integration",
   "iot_class": "cloud_polling",
-  "requirements": ["aiohttp>=3.8.0"],
+  "quality_scale": "custom",
+  "requirements": ["my-api-lib==1.2.3"],
   "integration_type": "hub"
 }
 ```
@@ -61,7 +62,7 @@ custom_components/my_integration/
 | `requirements` | No | Python packages to install |
 | `integration_type` | No | Type of integration |
 | `after_dependencies` | No | Load after these, but don't require |
-| `quality_scale` | No | Core only: platinum, gold, silver, bronze |
+| `quality_scale` | No | Always `custom` for custom integrations. The core team grants bronze, silver, gold and platinum to core integrations, see `quality-scale.md` |
 | `loggers` | No | Logger names for frontend filtering |
 | `bluetooth` | No | Bluetooth matcher configuration |
 | `dhcp` | No | DHCP discovery configuration |
@@ -105,32 +106,38 @@ custom_components/my_integration/
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .api import MyClient, MyConnectionError
 from .const import DOMAIN
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.SWITCH]
 
+type MyConfigEntry = ConfigEntry[MyClient]
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up My Integration from a config entry."""
-    hass.data.setdefault(DOMAIN, {})
+    client = MyClient(entry.data[CONF_HOST], async_get_clientsession(hass))
+    try:
+        await client.async_connect()
+    except MyConnectionError as err:
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="cannot_connect"
+        ) from err
 
-    # Store any runtime data
-    hass.data[DOMAIN][entry.entry_id] = {
-        "client": None,  # API client, coordinator, etc.
-    }
+    entry.runtime_data = client
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Unload a config entry."""
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 ```
 
 ### With DataUpdateCoordinator
@@ -159,7 +166,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     # Fetch initial data - raises ConfigEntryNotReady on failure
     await coordinator.async_config_entry_first_refresh()
 
-    # Store coordinator in entry.runtime_data (HA 2024.1+)
+    # Store coordinator in entry.runtime_data (HA 2024.4+)
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -190,8 +197,10 @@ from .api import MyApiClient, AuthenticationError, ConnectionError
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
+type MyConfigEntry = ConfigEntry[MyApiClient]
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+
+async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
     """Set up My Integration from a config entry."""
     session = async_get_clientsession(hass)
     client = MyApiClient(
@@ -206,8 +215,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except ConnectionError as err:
         raise ConfigEntryNotReady from err
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = client
+    entry.runtime_data = client
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -221,7 +229,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 | `async_unload_entry` | Entry unloaded | Clean up resources |
 | `async_remove_entry` | Entry deleted | Remove persistent data |
 | `async_migrate_entry` | Version mismatch | Migrate config data |
-| `async_setup` | YAML config (legacy) | Setup from configuration.yaml |
+| `async_setup` | Integration loaded, before any entry | Register actions, or set up from configuration.yaml (legacy) |
 
 ### Config Entry Migration
 
@@ -258,11 +266,10 @@ from typing import Final
 DOMAIN: Final = "my_integration"
 
 # Config keys
-CONF_UPDATE_INTERVAL: Final = "update_interval"
 CONF_DEVICE_ID: Final = "device_id"
 
 # Defaults
-DEFAULT_UPDATE_INTERVAL: Final = 60  # seconds
+DEFAULT_UPDATE_INTERVAL: Final = 60  # seconds, fixed by the developer, not a user option
 DEFAULT_NAME: Final = "My Device"
 
 # API
@@ -281,24 +288,7 @@ ATTR_ERROR_COUNT: Final = "error_count"
 
 ## Data Storage Patterns
 
-### Using hass.data (Legacy)
-
-```python
-# Store data per config entry
-hass.data.setdefault(DOMAIN, {})
-hass.data[DOMAIN][entry.entry_id] = {
-    "client": client,
-    "coordinator": coordinator,
-}
-
-# Access in entities
-client = hass.data[DOMAIN][entry.entry_id]["client"]
-
-# Clean up on unload
-hass.data[DOMAIN].pop(entry.entry_id)
-```
-
-### Using entry.runtime_data (HA 2024.1+)
+### Using entry.runtime_data (HA 2024.4+)
 
 ```python
 # Define typed config entry
@@ -314,12 +304,27 @@ entry.runtime_data = coordinator
 coordinator = entry.runtime_data
 ```
 
+With more than one object, use a dataclass:
+
+```python
+@dataclass
+class MyData:
+    """Runtime data of a config entry."""
+
+    client: MyClient
+    coordinator: MyCoordinator
+
+
+type MyConfigEntry = ConfigEntry[MyData]
+
+entry.runtime_data = MyData(client, coordinator)
+```
+
 ### Choosing Storage Method
 
 | Method | When to Use |
 |--------|-------------|
-| `entry.runtime_data` | Single object (coordinator or client) |
-| `hass.data[DOMAIN]` | Multiple objects or shared state |
+| `entry.runtime_data` | Everything the integration needs while the entry is loaded: one object, or a dataclass for several |
 | `entry.data` | Persistent config (read-only) |
 | `entry.options` | User-adjustable settings |
 
@@ -347,13 +352,16 @@ from .const import DOMAIN
 from .coordinator import MyCoordinator
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors from a config entry."""
-    coordinator: MyCoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data
 
     entities = [
         MyTemperatureSensor(coordinator, entry),
@@ -395,12 +403,13 @@ class MyTemperatureSensor(SensorEntity):
 
 ```json
 {
-  "requirements": ["aiohttp>=3.8.0", "my-api-lib==1.2.3"]
+  "requirements": ["my-api-lib==1.2.3"]
 }
 ```
 
 - Packages installed automatically
-- Pin versions for stability
+- Pin exact versions with `==`
+- Do not list packages Home Assistant ships, such as `aiohttp`
 - Use async libraries (aiohttp, not requests)
 
 ### Integration Dependencies (dependencies)
@@ -440,23 +449,22 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 ```
 
-### Service Registration in Setup
+### Action Registration in Setup
+
+Register actions (services) in `async_setup`, not in `async_setup_entry`. See `services-events.md`.
 
 ```python
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up integration."""
-    # ... setup code ...
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
-    async def handle_refresh(call: ServiceCall) -> None:
-        """Handle refresh service call."""
-        await coordinator.async_request_refresh()
+from .services import async_setup_services
 
-    hass.services.async_register(
-        DOMAIN,
-        "refresh",
-        handle_refresh,
-    )
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, so they exist even if no entry is loaded."""
+    async_setup_services(hass)
     return True
 ```
 
@@ -470,11 +478,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if unload_ok:
         # Clean up API client
-        client = hass.data[DOMAIN][entry.entry_id]["client"]
-        await client.async_close()
-
-        # Remove data
-        hass.data[DOMAIN].pop(entry.entry_id)
+        await entry.runtime_data.client.async_close()
 
     return unload_ok
 ```
@@ -496,7 +500,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 ```
 
-### Typed ConfigEntry with runtime_data (HA 2024.1+)
+### Typed ConfigEntry with runtime_data (HA 2024.4+)
 
 The modern approach stores runtime data directly in `entry.runtime_data` with type safety.
 
@@ -526,6 +530,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyConfigEntry) -> bool:
 
 
 # sensor.py - Access runtime_data
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MyConfigEntry,  # Use typed entry
@@ -697,7 +704,9 @@ def get_host(entry: ConfigEntry) -> str:
 - Use `async_forward_entry_setups` (not deprecated `async_setup_platforms`)
 - Raise `ConfigEntryNotReady` for connection issues
 - Raise `ConfigEntryAuthFailed` for auth issues (triggers reauth)
-- Store runtime data in `entry.runtime_data` or `hass.data[DOMAIN]`
+- Store runtime data in `entry.runtime_data`, never in `hass.data[DOMAIN]`
+- Register actions in `async_setup`, so they exist even if no entry is loaded
+- Set `PARALLEL_UPDATES` in every platform module
 - Clean up all resources in `async_unload_entry`
 - Use type hints everywhere
 - Pin package versions in requirements
@@ -705,10 +714,10 @@ def get_host(entry: ConfigEntry) -> str:
 ### DON'T
 
 - Use blocking I/O (use aiohttp, not requests)
-- Store credentials in hass.data (keep in entry.data)
+- Store credentials outside of `entry.data`
 - Ignore `async_unload_entry` return value
 - Create entities in `__init__.py` (use platform files)
-- Use `async_setup` for config entries (only for YAML)
+- Register actions in `async_setup_entry`
 - Catch and ignore exceptions silently
 
 ---
@@ -757,12 +766,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 from homeassistant.const import __version__ as HA_VERSION
 from packaging.version import Version
 
-if Version(HA_VERSION) >= Version("2024.1.0"):
-    # Use new API
-    entry.runtime_data = coordinator
+if Version(HA_VERSION) >= Version("2026.3.0"):
+    # Use the new helper
+    ...
 else:
-    # Use legacy API
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    # Use the older API
+    ...
 ```
 
 ### Deprecation Handling
@@ -770,7 +779,7 @@ else:
 | Deprecated | Replacement | Since |
 |------------|-------------|-------|
 | `async_setup_platforms` | `async_forward_entry_setups` | 2022.8 |
-| `hass.data[DOMAIN][entry.entry_id]` | `entry.runtime_data` | 2024.1 |
+| `hass.data[DOMAIN][entry.entry_id]` | `entry.runtime_data` | 2024.4 |
 | `TEMP_CELSIUS` | `UnitOfTemperature.CELSIUS` | 2022.11 |
 
 ---

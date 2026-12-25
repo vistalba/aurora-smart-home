@@ -1,7 +1,7 @@
 """Switch platform for My Smart Hub."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,14 +10,17 @@ from homeassistant.components.switch import (
     SwitchEntity,
     SwitchEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import HubDevice
-from .coordinator import MyHubCoordinator
+from .api import HubDevice, MyHubApiError
 from .const import DOMAIN
+from .coordinator import MyHubConfigEntry, MyHubCoordinator
 from .entity import MyHubEntity
+
+# One command at a time, adjust it to what the hub accepts
+PARALLEL_UPDATES = 1
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -47,21 +50,23 @@ SWITCH_DESCRIPTIONS: tuple[MyHubSwitchEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: MyHubConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up switch platform."""
-    coordinator: MyHubCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
-    entities: list[MyHubSwitch] = []
-    for device_id, device in coordinator.data.items():
-        for description in SWITCH_DESCRIPTIONS:
-            if description.exists_fn(device):
-                entities.append(
-                    MyHubSwitch(coordinator, device_id, description)
-                )
+    @callback
+    def async_add_devices(device_ids: set[str]) -> None:
+        """Add the entities of devices that are new."""
+        async_add_entities(
+            MyHubSwitch(coordinator, device_id, description)
+            for device_id in device_ids
+            for description in SWITCH_DESCRIPTIONS
+            if description.exists_fn(coordinator.data[device_id])
+        )
 
-    async_add_entities(entities)
+    coordinator.async_add_device_listener(async_add_devices)
 
 
 class MyHubSwitch(MyHubEntity, SwitchEntity):
@@ -87,14 +92,21 @@ class MyHubSwitch(MyHubEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on switch."""
-        await self.coordinator.client.async_turn_on(
-            self._device_id, self.entity_description.switch_key
-        )
-        await self.coordinator.async_request_refresh()
+        await self._async_send(self.coordinator.client.async_turn_on)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off switch."""
-        await self.coordinator.client.async_turn_off(
-            self._device_id, self.entity_description.switch_key
-        )
+        await self._async_send(self.coordinator.client.async_turn_off)
+
+    async def _async_send(
+        self, command: Callable[[str, str], Awaitable[None]]
+    ) -> None:
+        """Send a command, and tell the user when it fails."""
+        try:
+            await command(self._device_id, self.entity_description.switch_key)
+        except MyHubApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+            ) from err
         await self.coordinator.async_request_refresh()

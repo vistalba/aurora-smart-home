@@ -22,7 +22,7 @@ Reference skill for developing Home Assistant custom integrations in Python.
 
 Chat in the user's language, but write every file in English, including comments and docs. Exceptions: display names in Home Assistant (below), translation content (e.g. `translations/de.json`, `custom_sentences/de/`) and content the user explicitly asks for in another language.
 
-Display names in Home Assistant use the language of the user's instance, or English if it is unknown. Never hardcode them: use `translation_key`, a complete `translations/en.json`, and `translations/<lang>.json` for that language.
+Display names in Home Assistant use the language of the user's instance, or English if it is unknown. Never hardcode them: use `translation_key` (or the name of the device class, which Home Assistant already translates), a complete `translations/en.json`, and `translations/<lang>.json` for that language.
 
 ## The Iron Law
 
@@ -31,9 +31,18 @@ TIMESTAMPS: dt_util.now() / dt_util.utcnow() - NEVER datetime.now()
 ATTRIBUTES: JSON-SERIALIZABLE ONLY - NO DATACLASSES, NO DATETIME OBJECTS
 ASYNC: aiohttp FOR HTTP - NEVER requests
 STORAGE: entry.runtime_data - NEVER hass.data[DOMAIN]
+QUALITY SCALE: "quality_scale": "custom" - NEVER CLAIM BRONZE, SILVER, GOLD OR PLATINUM
 ```
 
 The first three rules cause 90% of integration bugs. The fourth rule (`runtime_data`) is the modern pattern since HA 2024.4 - it provides type safety and cleaner lifecycle management.
+
+## Integration Quality Scale
+
+The [official documentation](https://contributors.home-assistant.io/core/quality-scale/) is the source of truth for all rules. `references/quality-scale.md` summarizes the 54 rules with code patterns. When they disagree, the official pages win.
+
+- Follow all Bronze rules in every new integration, and the Silver rules that concern code. Gold and Platinum only when needed or asked, except `entity-translations` and `inject-websession`, which always apply.
+- Write `"quality_scale": "custom"` in every `manifest.json`. Only the core team grants tiers, and only to core integrations. Never claim one in the README, a badge or the final report.
+- Before you check an integration against a tier, open the current official rules. Report open and exempt rules with the reason.
 
 ## The Process
 
@@ -78,6 +87,11 @@ Watch out for these Iron Law violations:
 | "I'll skip the coordinator for simplicity" | NO. Coordinator centralizes error handling |
 | "Logging the API key helps debugging" | NEVER log credentials |
 | "I'll use hass.data[DOMAIN] for storage" | OUTDATED. Use `entry.runtime_data` (typed, HA 2024.4+) |
+| "I'll register the service in async_setup_entry" | WRONG. Register it in `async_setup`, and raise `ServiceValidationError` when the entry is not loaded |
+| "Let the user set the scan interval" | WRONG. Choose an interval that fits the data |
+| "I'll create my own ClientSession" | WRONG. Pass in `async_get_clientsession(hass)` |
+| "The host is a good unique ID" | WRONG. Use a serial number or MAC, or `_async_abort_entries_match` |
+| "It meets the rules, so I'll write silver" | WRONG. Custom integrations always use `custom` |
 | "EntityDescription doesn't need frozen" | REQUIRED since HA 2025.1. Use `frozen=True, kw_only=True` |
 | "Coordinator doesn't need config_entry" | REQUIRED. Pass `config_entry=entry` (deadline HA 2025.11) |
 | "service: in YAML examples" | RENAMED. HA calls these "actions" since 2024.8 |
@@ -123,6 +137,7 @@ Ask user:
 | **Security best practices** | `references/security.md` |
 | pytest patterns | `references/testing.md` |
 | Logging, common errors | `references/debugging.md` |
+| **Integration Quality Scale rules** | `references/quality-scale.md` |
 | HACS, core contribution | `references/publishing.md` |
 | Complete examples | `references/examples.md` |
 
@@ -148,7 +163,10 @@ custom_components/my_integration/
 ├── __init__.py         # Setup, config entry
 ├── const.py            # Constants, DOMAIN
 ├── config_flow.py      # UI configuration
+├── api.py              # API client, or a library from PyPI
 ├── coordinator.py      # Data fetching (optional)
+├── entity.py           # Base entity (when platforms share one)
+├── services.py         # Actions (optional)
 ├── sensor.py           # Entity platform
 ├── strings.json        # UI strings
 └── translations/       # Localization
@@ -184,7 +202,7 @@ If user answers "Yes" to HACS preparation, create these additional files:
 {
   "name": "My Integration",
   "render_readme": true,
-  "homeassistant": "2024.1.0"
+  "homeassistant": "2025.2.0"
 }
 ```
 
@@ -199,6 +217,7 @@ If user answers "Yes" to HACS preparation, create these additional files:
   "codeowners": ["@USERNAME"],
   "config_flow": true,
   "iot_class": "cloud_polling",
+  "quality_scale": "custom",
   "requirements": []
 }
 ```
@@ -315,6 +334,7 @@ type MyConfigEntry = ConfigEntry[MyCoordinator]
 
 ### Service Response
 ```python
+# In services.py, called from async_setup, never from async_setup_entry
 hass.services.async_register(
     DOMAIN, "get_data", handler,
     supports_response=SupportsResponse.ONLY,
@@ -391,14 +411,14 @@ See `references/security.md` for complete security documentation.
 | Typed `runtime_data` | Type-safe coordinator storage via `ConfigEntry[T]` | `architecture.md` |
 | Reconfigure flow | Change settings without re-add | `config-flow.md` |
 | Action responses (`SupportsResponse`) | Return data from actions (formerly services) | `services-events.md` |
-| Repair issues | User-actionable notifications (Silver tier) | `repair-issues.md` |
+| Repair issues | User-actionable notifications (Gold rule `repair-issues`) | `repair-issues.md` |
 | Config subentries | Sub-features per config entry (AI agents, multi-device) | `subentries.md` |
 | Device triggers | Automation trigger support | `device-registry.md` |
 | Multi-coordinator | Different update intervals | `advanced-patterns.md` |
 | Conversation agent | Voice assistant integration | `conversation-agent.md` |
 | AI Task entity | Structured AI data generation | `conversation-agent.md` |
-| System health | Integration health reporting (Silver tier) | `diagnostics.md` |
-| Integration Quality Scale | Bronze → Silver → Gold → Platinum tiers | `publishing.md` |
+| System health | Integration health reporting (not a Quality Scale rule) | `diagnostics.md` |
+| Integration Quality Scale | Official rules, custom integrations stay `custom` | `quality-scale.md` |
 
 ## Pre-Completion Checklist
 
@@ -437,6 +457,22 @@ See `references/security.md` for complete security documentation.
 - [ ] All user input validated
 - [ ] Connection/auth tested before creating entry
 - [ ] Appropriate error messages for all failure modes
+- [ ] Same device cannot be added twice (`unique-config-entry`), and no IP address or hostname as unique ID
+- [ ] Every field has a `data_description`
+- [ ] `async_step_reauth` implemented if the integration uses credentials
+- [ ] No polling interval field in the config flow or options flow
+
+### Integration Quality Scale (`references/quality-scale.md`)
+- [ ] All Bronze rules followed, or exempt for a reason from the official page
+- [ ] Actions registered in `async_setup`, checked for a loaded entry, errors raised as `ServiceValidationError` or `HomeAssistantError`
+- [ ] `PARALLEL_UPDATES` set in every platform module
+- [ ] `async_unload_entry` implemented, listeners and tasks cleaned up
+- [ ] Entities become unavailable when the device cannot be reached, logged once
+- [ ] Coordinator in `coordinator.py`, shared base entity in `entity.py`, actions in `services.py`
+- [ ] Shared web session passed in, no own `aiohttp.ClientSession()`
+- [ ] Requirements pinned with `==`, none that Home Assistant already ships
+- [ ] `"quality_scale": "custom"` in `manifest.json`, no tier claimed anywhere
+- [ ] Open rules (such as tests, documentation, brand images) listed in the final report
 
 ### HACS Preparation (if requested)
 - [ ] `hacs.json` created with correct name and HA version

@@ -6,37 +6,77 @@ Custom services and event handling for Home Assistant integrations.
 
 ### Basic Service Registration
 
-```python
-"""Service registration in __init__.py."""
-from homeassistant.core import HomeAssistant, ServiceCall
+Actions are registered in `async_setup`, never in `async_setup_entry`, and are not removed on unload (Quality Scale rule `action-setup`). The action checks the config entry itself.
 
+```python
+"""Action registration in __init__.py."""
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN
+from .services import async_setup_services
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, so they exist even if no entry is loaded."""
+    async_setup_services(hass)
+    return True
+```
+
+```python
+"""Actions in services.py."""
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+
+from .api import MyConnectionError
 from .const import DOMAIN
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up integration."""
-    # ... setup code ...
+def async_get_loaded_entry(hass: HomeAssistant, entry_id: str) -> MyConfigEntry:
+    """Return the loaded config entry the action targets.
 
-    async def handle_refresh(call: ServiceCall) -> None:
-        """Handle refresh service."""
-        await coordinator.async_request_refresh()
+    Since Home Assistant 2026.3, async_get_config_entry from
+    homeassistant.helpers.service does the same.
+    """
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="entry_not_found"
+        )
+    if entry.state is not ConfigEntryState.LOADED:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="entry_not_loaded"
+        )
+    return entry
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the actions of the integration."""
+
+    async def handle_restart(call: ServiceCall) -> None:
+        """Restart the device of a config entry."""
+        entry = async_get_loaded_entry(hass, call.data["config_entry_id"])
+        try:
+            await entry.runtime_data.client.async_restart()
+        except MyConnectionError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cannot_connect"
+            ) from err
 
     hass.services.async_register(
         DOMAIN,
-        "refresh",
-        handle_refresh,
+        "restart",
+        handle_restart,
+        schema=vol.Schema({vol.Required("config_entry_id"): cv.string}),
     )
-
-    return True
-
-
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload entry."""
-    # Remove services when last entry unloaded
-    if not hass.data[DOMAIN]:
-        hass.services.async_remove(DOMAIN, "refresh")
-
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 ```
 
 ### Service with Schema
@@ -48,6 +88,7 @@ from homeassistant.helpers import config_validation as cv
 SERVICE_SET_MODE = "set_mode"
 SERVICE_SET_MODE_SCHEMA = vol.Schema(
     {
+        vol.Required("config_entry_id"): cv.string,
         vol.Required("device_id"): cv.string,
         vol.Required("mode"): vol.In(["auto", "manual", "eco"]),
         vol.Optional("temperature"): vol.Coerce(float),
@@ -55,7 +96,8 @@ SERVICE_SET_MODE_SCHEMA = vol.Schema(
 )
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
     """Set up services."""
 
     async def handle_set_mode(call: ServiceCall) -> None:
@@ -64,10 +106,15 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         mode = call.data["mode"]
         temperature = call.data.get("temperature")
 
-        # Get client from hass.data
-        for entry_id, data in hass.data[DOMAIN].items():
-            client = data["client"]
-            await client.async_set_mode(device_id, mode, temperature)
+        entry = async_get_loaded_entry(hass, call.data["config_entry_id"])
+        try:
+            await entry.runtime_data.client.async_set_mode(
+                device_id, mode, temperature
+            )
+        except MyConnectionError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cannot_connect"
+            ) from err
 
     hass.services.async_register(
         DOMAIN,
@@ -209,6 +256,9 @@ SERVICE_CUSTOM_ACTION_SCHEMA = {
 }
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -254,37 +304,56 @@ SupportsResponse.OPTIONAL  # Can return data if requested
 #### Basic Service Response
 
 ```python
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-import voluptuous as vol
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+import voluptuous as vol
 
 from .const import DOMAIN
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
     """Set up services with response."""
 
     async def handle_get_info(call: ServiceCall) -> ServiceResponse:
         """Handle get_info service with response."""
         device_id = call.data["device_id"]
 
-        for entry_id, data in hass.data[DOMAIN].items():
-            client = data["client"]
-            info = await client.async_get_device_info(device_id)
-            return {
-                "device_id": device_id,
-                "firmware": info["firmware"],
-                "uptime": info["uptime"],
-                "model": info["model"],
-            }
-
-        return {"error": "Device not found"}
+        # async_get_loaded_entry is defined under "Registering Services"
+        entry = async_get_loaded_entry(hass, call.data["config_entry_id"])
+        try:
+            info = await entry.runtime_data.client.async_get_device_info(device_id)
+        except MyConnectionError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cannot_connect"
+            ) from err
+        if info is None:
+            # Raise an error, never return it as a response
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="device_not_found"
+            )
+        return {
+            "device_id": device_id,
+            "firmware": info["firmware"],
+            "uptime": info["uptime"],
+            "model": info["model"],
+        }
 
     hass.services.async_register(
         DOMAIN,
         "get_info",
         handle_get_info,
-        schema=vol.Schema({vol.Required("device_id"): cv.string}),
+        schema=vol.Schema({
+            vol.Required("config_entry_id"): cv.string,
+            vol.Required("device_id"): cv.string,
+        }),
         supports_response=SupportsResponse.ONLY,
     )
 ```
@@ -387,8 +456,8 @@ async def handle_list_devices(call: ServiceCall) -> ServiceResponse:
     include_offline = call.data.get("include_offline", False)
 
     devices = []
-    for entry_id, data in hass.data[DOMAIN].items():
-        for device in data["coordinator"].data["devices"]:
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        for device in entry.runtime_data.coordinator.data["devices"]:
             if include_offline or device["online"]:
                 devices.append({
                     "id": device["id"],
@@ -679,9 +748,9 @@ def async_condition_from_config(
         condition_type = config[CONF_TYPE]
 
         # Get device state from coordinator
-        for entry_id, data in hass.data.get(DOMAIN, {}).items():
-            coordinator = data.get("coordinator")
-            if coordinator and device_id in coordinator.data:
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            coordinator = entry.runtime_data.coordinator
+            if device_id in coordinator.data:
                 device_data = coordinator.data[device_id]
 
                 if condition_type == "is_on":
@@ -754,15 +823,21 @@ async def async_call_action_from_config(
     device_id = config[CONF_DEVICE_ID]
     action_type = config[CONF_TYPE]
 
-    for entry_id, data in hass.data.get(DOMAIN, {}).items():
-        client = data.get("client")
-        if client:
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        if device_id not in entry.runtime_data.coordinator.data:
+            continue
+        client = entry.runtime_data.client
+        try:
             if action_type == "turn_on":
                 await client.async_set_power(device_id, True)
             elif action_type == "turn_off":
                 await client.async_set_power(device_id, False)
             elif action_type == "restart":
                 await client.async_restart(device_id)
+        except MyConnectionError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cannot_connect"
+            ) from err
 ```
 
 ---
@@ -775,7 +850,8 @@ async def async_call_action_from_config(
 - Validate all input with voluptuous schemas
 - Document in services.yaml
 - Use entity services for entity-specific actions
-- Clean up services when integration unloaded
+- Register services in `async_setup` and keep them registered when an entry is unloaded
+- Raise `ServiceValidationError` for wrong input and `HomeAssistantError` for failures
 
 ### Events
 

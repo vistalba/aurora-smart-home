@@ -2,22 +2,32 @@
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any
 
-import aiohttp
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.const import CONF_API_KEY, CONF_MODEL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
+from .api import LLMAuthError, LLMConnectionError, async_validate_connection
 from .const import (
-    CONF_API_KEY,
     CONF_API_URL,
     CONF_LLM_PROVIDER,
     CONF_MAX_HISTORY,
-    CONF_MODEL,
     CONF_TEMPERATURE,
     DEFAULT_MAX_HISTORY,
     DEFAULT_MODEL_ANTHROPIC,
@@ -32,6 +42,8 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 class LLMConversationConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -75,137 +87,131 @@ class LLMConversationConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def _async_validate(
+        self, data: Mapping[str, Any], errors: dict[str, str]
+    ) -> bool:
+        """Test the connection, fill the errors when it fails."""
+        try:
+            await async_validate_connection(
+                async_get_clientsession(self.hass), data
+            )
+        except LLMAuthError:
+            errors["base"] = "invalid_auth"
+        except LLMConnectionError:
+            errors["base"] = "cannot_connect"
+        except Exception:
+            _LOGGER.exception("Unexpected exception")
+            errors["base"] = "unknown"
+        else:
+            return True
+        return False
+
     async def async_step_ollama(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Configure Ollama."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            # Test connection
-            if await self._test_ollama(user_input[CONF_API_URL]):
-                return self.async_create_entry(
-                    title="LLM Assistant (Ollama)",
-                    data={
-                        CONF_LLM_PROVIDER: PROVIDER_OLLAMA,
-                        CONF_API_URL: user_input[CONF_API_URL],
-                        CONF_MODEL: user_input[CONF_MODEL],
-                    },
-                )
-            errors["base"] = "cannot_connect"
-
-        return self.async_show_form(
-            step_id="ollama",
-            data_schema=vol.Schema(
+        return await self._async_step_provider(
+            "ollama",
+            user_input,
+            title="LLM Assistant (Ollama)",
+            schema=vol.Schema(
                 {
                     vol.Required(CONF_API_URL, default=DEFAULT_OLLAMA_URL): str,
                     vol.Required(CONF_MODEL, default=DEFAULT_MODEL_OLLAMA): str,
                 }
             ),
-            errors=errors,
         )
 
     async def async_step_openai(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Configure OpenAI."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            # Test API key
-            if await self._test_openai(user_input[CONF_API_KEY]):
-                return self.async_create_entry(
-                    title="LLM Assistant (OpenAI)",
-                    data={
-                        CONF_LLM_PROVIDER: PROVIDER_OPENAI,
-                        CONF_API_KEY: user_input[CONF_API_KEY],
-                        CONF_MODEL: user_input[CONF_MODEL],
-                    },
-                )
-            errors["base"] = "invalid_auth"
-
-        return self.async_show_form(
-            step_id="openai",
-            data_schema=vol.Schema(
+        return await self._async_step_provider(
+            "openai",
+            user_input,
+            title="LLM Assistant (OpenAI)",
+            schema=vol.Schema(
                 {
-                    vol.Required(CONF_API_KEY): str,
+                    vol.Required(CONF_API_KEY): PASSWORD_SELECTOR,
                     vol.Required(CONF_MODEL, default=DEFAULT_MODEL_OPENAI): str,
                 }
             ),
-            errors=errors,
         )
 
     async def async_step_anthropic(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Configure Anthropic."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            # Test API key
-            if await self._test_anthropic(user_input[CONF_API_KEY]):
-                return self.async_create_entry(
-                    title="LLM Assistant (Anthropic)",
-                    data={
-                        CONF_LLM_PROVIDER: PROVIDER_ANTHROPIC,
-                        CONF_API_KEY: user_input[CONF_API_KEY],
-                        CONF_MODEL: user_input[CONF_MODEL],
-                    },
-                )
-            errors["base"] = "invalid_auth"
-
-        return self.async_show_form(
-            step_id="anthropic",
-            data_schema=vol.Schema(
+        return await self._async_step_provider(
+            "anthropic",
+            user_input,
+            title="LLM Assistant (Anthropic)",
+            schema=vol.Schema(
                 {
-                    vol.Required(CONF_API_KEY): str,
+                    vol.Required(CONF_API_KEY): PASSWORD_SELECTOR,
                     vol.Required(CONF_MODEL, default=DEFAULT_MODEL_ANTHROPIC): str,
                 }
             ),
+        )
+
+    async def _async_step_provider(
+        self,
+        provider: str,
+        user_input: dict[str, Any] | None,
+        *,
+        title: str,
+        schema: vol.Schema,
+    ) -> ConfigFlowResult:
+        """Test the input of a provider step and create the entry."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            data = {CONF_LLM_PROVIDER: provider, **user_input}
+            # Providers have no stable ID, so compare the data instead
+            self._async_abort_entries_match(data)
+            if await self._async_validate(data, errors):
+                return self.async_create_entry(title=title, data=data)
+
+        return self.async_show_form(
+            step_id=provider,
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
         )
 
-    async def _test_ollama(self, url: str) -> bool:
-        """Test Ollama connection."""
-        try:
-            session = async_get_clientsession(self.hass)
-            async with session.get(f"{url}/api/tags", timeout=5) as resp:
-                return resp.status == 200
-        except (aiohttp.ClientError, TimeoutError):
-            return False
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start reauthentication after ConfigEntryAuthFailed."""
+        return await self.async_step_reauth_confirm()
 
-    async def _test_openai(self, api_key: str) -> bool:
-        """Test OpenAI API key."""
-        try:
-            session = async_get_clientsession(self.hass)
-            async with session.get(
-                "https://api.openai.com/v1/models",
-                headers={"Authorization": f"Bearer {api_key}"},
-                timeout=5,
-            ) as resp:
-                return resp.status == 200
-        except (aiohttp.ClientError, TimeoutError):
-            return False
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for a new API key."""
+        errors: dict[str, str] = {}
 
-    async def _test_anthropic(self, api_key: str) -> bool:
-        """Test Anthropic API key."""
-        # Anthropic doesn't have a simple validation endpoint
-        # Just check key format
-        return api_key.startswith("sk-ant-")
+        if user_input is not None:
+            entry = self._get_reauth_entry()
+            if await self._async_validate({**entry.data, **user_input}, errors):
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=user_input
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_API_KEY): PASSWORD_SELECTOR}),
+            errors=errors,
+        )
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Get options flow."""
-        return LLMConversationOptionsFlow(config_entry)
+        return LLMConversationOptionsFlow()
 
 
 class LLMConversationOptionsFlow(OptionsFlow):
     """Handle options flow."""
-
-    def __init__(self, config_entry):
-        """Initialize options flow."""
-        self.config_entry = config_entry
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

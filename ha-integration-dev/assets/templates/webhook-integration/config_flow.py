@@ -6,10 +6,8 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant import config_entries
-from homeassistant.components import webhook
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_NAME
-from homeassistant.data_entry_flow import FlowResult
 
 from .const import DOMAIN, WEBHOOK_ID_KEY
 
@@ -20,20 +18,19 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 )
 
 
-class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class WebhookConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle config flow."""
 
     VERSION = 1
 
-    def __init__(self) -> None:
-        """Initialize."""
-        self._webhook_id: str | None = None
-
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the initial step."""
         if user_input is not None:
+            # A webhook has no device with a serial number, so compare the name
+            self._async_abort_entries_match({CONF_NAME: user_input[CONF_NAME]})
+
             # Generate unique webhook ID
             webhook_id = secrets.token_hex(16)
 
@@ -51,6 +48,6 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=STEP_USER_DATA_SCHEMA,
         )
 
-    async def async_step_import(self, import_data: dict[str, Any]) -> FlowResult:
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle import from configuration.yaml."""
         return await self.async_step_user(import_data)

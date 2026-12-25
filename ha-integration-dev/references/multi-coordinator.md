@@ -195,6 +195,9 @@ from .data import MyConfigEntry
 from .coordinator import StatusCoordinator, HistoryCoordinator
 
 
+PARALLEL_UPDATES = 0  # Read-only, the coordinator fetches the data
+
+
 async def async_setup_entry(hass, entry: MyConfigEntry, async_add_entities):
     """Set up sensor entities."""
     status_coord = entry.runtime_data.status_coordinator
@@ -357,20 +360,21 @@ Trigger updates for all coordinators:
 """
 
 import asyncio
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 
 from .const import DOMAIN
 from .data import MyConfigEntry
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
-    """Set up services."""
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Set up services, called from async_setup."""
 
     async def async_refresh_all(call: ServiceCall) -> None:
         """Refresh all coordinators."""
         entry_id = call.data.get("entry_id")
 
-        for entry in hass.config_entries.async_entries(DOMAIN):
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
             if entry_id and entry.entry_id != entry_id:
                 continue
 
