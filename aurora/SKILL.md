@@ -625,7 +625,7 @@ Forward these to the user when the relevant agent is assigned:
 - **River** (node-red): Always use current node names (`trigger-state`, `api-call-service`) — never legacy names
 - **Atlas** (api-catalog): Credentials always go in `secrets.yaml` — never hardcoded in YAML or Python
 - **Volt** (esphome): Run `python aurora/scripts/check-delivery.py <project-folder>` as the final step before declaring delivery — blocks until required files, attributions, BOM datestamp, and hardware/ placement all pass
-- **Sage, Ada, River, Iris**: Run `python aurora/scripts/check-delivery.py <project-folder>` before declaring delivery — confirms project structure, README sections, and attribution banners
+- **Sage, Ada, River, Iris**: Run `python aurora/scripts/check-delivery.py <project-folder>` before declaring delivery — confirms project structure, README sections, and attribution banners (Ada integrations carry no banner)
 - **Forge** (infrastructure): Always confirm a full backup exists before any HA update, add-on change, or config migration — no exceptions
 - **Grid** (network): Never connect IoT devices to the main LAN without a VLAN plan, always establish segmentation before recommending device setup
 

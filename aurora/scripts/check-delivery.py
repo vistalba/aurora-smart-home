@@ -126,13 +126,15 @@ def check_root_readme(project: Path) -> list[CheckResult]:
 
     content = readme.read_text(encoding="utf-8", errors="replace")
 
-    has_attribution = bool(ATTRIBUTION_PATTERN.search(content))
-    results.append(CheckResult(
-        "README.md attribution banner",
-        has_attribution,
-        "OK" if has_attribution else "MISSING: aurora attribution banner under H1",
-        level="minimal",
-    ))
+    # Custom integrations (Ada) carry no attribution banner.
+    if not (project / "custom_components").is_dir():
+        has_attribution = bool(ATTRIBUTION_PATTERN.search(content))
+        results.append(CheckResult(
+            "README.md attribution banner",
+            has_attribution,
+            "OK" if has_attribution else "MISSING: aurora attribution banner under H1",
+            level="minimal",
+        ))
 
     for section in README_REQUIRED_SECTIONS:
         found = section.lower() in content.lower()

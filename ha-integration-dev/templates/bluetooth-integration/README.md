@@ -104,7 +104,3 @@ bluetoothctl
 - [Home Assistant Bluetooth Documentation](https://developers.home-assistant.io/docs/core/bluetooth)
 - [Bleak Documentation](https://bleak.readthedocs.io/)
 - [GATT Characteristics](https://www.bluetooth.com/specifications/gatt/characteristics/)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

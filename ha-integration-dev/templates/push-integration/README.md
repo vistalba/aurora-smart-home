@@ -110,7 +110,3 @@ async def _handle_event(self, event):
 
 - [Python websockets library](https://websockets.readthedocs.io/)
 - [aiohttp WebSocket](https://docs.aiohttp.org/en/stable/client_quickstart.html#websockets)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*

@@ -167,7 +167,3 @@ async def async_unload_entry(hass, entry):
 - [Service Documentation](https://developers.home-assistant.io/docs/dev_101_services)
 - [Service Responses](https://developers.home-assistant.io/docs/core/entity/integration/#service-responses)
 - [Voluptuous Schema](https://github.com/alecthomas/voluptuous)
-
----
-
-*Generated with [aurora@aurora-smart-home (ha-integration-dev skill)](https://github.com/tonylofgren/aurora-smart-home)*
