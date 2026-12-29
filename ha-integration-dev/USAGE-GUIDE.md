@@ -1045,6 +1045,7 @@ jobs:
 ```python
 # tests/conftest.py
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 from unittest.mock import AsyncMock, patch
 
 @pytest.fixture

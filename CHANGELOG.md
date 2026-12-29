@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Test examples use the official `pytest-homeassistant` package, which replaces `pytest-homeassistant-custom-component` since Home Assistant 2026.11.
 - Custom integrations always use `"quality_scale": "custom"` and never claim a tier. Bronze rules are the baseline for new integrations.
 - All ten integration templates follow the official rules: `entry.runtime_data`, connection tests, unique entries, reauthentication, actions in `async_setup`, `PARALLEL_UPDATES`, translated errors, shared web session, fixed polling interval.
 

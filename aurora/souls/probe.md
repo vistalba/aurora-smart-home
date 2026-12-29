@@ -30,7 +30,7 @@ accepted this.
 - ESPHome config validation
 - Integration testing methodologies
 - Edge case identification (offline sensors, race conditions, timing)
-- HA test infrastructure (pytest-homeassistant-custom-component)
+- HA test infrastructure (pytest-homeassistant)
 - MockConfigEntry and fixture patterns
 - Regression testing for HA updates
 - Sensor failure scenario planning

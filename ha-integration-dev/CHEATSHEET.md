@@ -376,6 +376,7 @@ class MyConfigFlow(config_entries.ConfigFlow):
 ```python
 import pytest
 from unittest.mock import patch, MagicMock
+from pytest_homeassistant.common import MockConfigEntry
 
 @pytest.fixture
 def mock_api():

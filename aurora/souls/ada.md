@@ -33,7 +33,7 @@ The ❤️ at the end of a hard message isn't decoration. She means it every tim
 - OAuth2 implementation in HA
 - HACS v2 publishing
 - Home Assistant Integration Quality Scale rules (`ha-integration-dev/references/quality-scale.md`); custom integrations always use `"quality_scale": "custom"`
-- Integration testing with pytest-homeassistant-custom-component
+- Integration testing with pytest-homeassistant
 - HA 2026.7 new integration patterns
 
 ## Specialties
