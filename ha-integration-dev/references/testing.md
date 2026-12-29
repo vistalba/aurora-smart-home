@@ -4,11 +4,38 @@ pytest patterns for Home Assistant custom integrations.
 
 ## Setup
 
-### pytest-homeassistant-custom-component
+### pytest-homeassistant
+
+Since Home Assistant 2026.11, the official test package is [`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/). It replaces `pytest-homeassistant-custom-component`.
 
 ```bash
-pip install pytest-homeassistant-custom-component
+pip install pytest-homeassistant
 ```
+
+- The package version is the Home Assistant version. Pin the one you test against, for example `pytest-homeassistant==2026.12.4`, and upgrade both together. It needs the Python version of that Home Assistant release.
+- Never install both packages together, because their fixtures overlap.
+- For Bluetooth helpers, install the extra: `pytest-homeassistant[bluetooth]`.
+- Only for tests against Home Assistant 2026.10 or older, use `pytest-homeassistant-custom-component`.
+
+### pyproject.toml
+
+```toml
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+```
+
+### Migrating from pytest-homeassistant-custom-component
+
+1. Uninstall `pytest-homeassistant-custom-component` and install `pytest-homeassistant`.
+2. Change imports from `pytest_homeassistant_custom_component` to `pytest_homeassistant`.
+3. Remove `pytest_plugins = "pytest_homeassistant_custom_component"`. The plugin loads automatically.
+4. Remove the fixture that requests `enable_custom_integrations`. `hass` enables custom integrations by default.
+5. Add the settings above to `pyproject.toml`.
 
 ### conftest.py
 
@@ -20,17 +47,9 @@ from collections.abc import Generator
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.my_integration.const import DOMAIN
-
-pytest_plugins = "pytest_homeassistant_custom_component"
-
-
-@pytest.fixture
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Enable custom integrations."""
-    yield
 
 
 @pytest.fixture
@@ -77,6 +96,7 @@ from unittest.mock import AsyncMock, patch
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.my_integration.const import DOMAIN
 
@@ -214,6 +234,7 @@ from unittest.mock import AsyncMock
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.my_integration.const import DOMAIN
 
@@ -302,6 +323,7 @@ from unittest.mock import AsyncMock
 
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.my_integration.const import DOMAIN
 
@@ -491,6 +513,7 @@ async def test_coordinator_auth_error(
 ```python
 """Test services."""
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.my_integration.const import DOMAIN
 
@@ -572,7 +595,7 @@ def mock_client():
 ```python
 from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 
 async def test_scheduled_update(hass: HomeAssistant) -> None:
